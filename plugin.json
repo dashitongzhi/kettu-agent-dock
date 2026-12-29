@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
-  "name": "kettu-dock",
+  "name": "agent-dock",
   "displayName": "Agent Dock",
   "version": "0.8.11",
   "description": "macOS 桌面停靠栏，快捷查看、回复和审批。",

@@ -1,5 +1,5 @@
 {
-  "name": "kettu-dock",
+  "name": "agent-dock",
   "private": true,
   "type": "module",
   "scripts": {

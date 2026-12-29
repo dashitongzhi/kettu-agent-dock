@@ -52,7 +52,7 @@ Kettu 0.1.112 的 [通知渠道接口](https://www.kettu.sh/docs/plugins/slots/#
 
 ## 本地开发
 
-解压后从 Kettu 添加包含 plugin.json 的 kettu-dock 文件夹。已安装时无需重复添加。使用 Apple 命令行工具运行 sh build.sh 可重新构建。运行 node --test 执行模拟测试，sh test/native.sh --offline 仅验证离线逻辑，sh test/native.sh 还会启动离屏测试窗口验证原生交互和布局，npm run check 需已安装 TypeScript。修改后在原插件页点「重新载入」。
+解压后从 Kettu 添加包含 plugin.json 的仓库文件夹。已安装时无需重复添加。使用 Apple 命令行工具运行 sh build.sh 可重新构建。运行 node --test 执行模拟测试，sh test/native.sh --offline 仅验证离线逻辑，sh test/native.sh 还会启动离屏测试窗口验证原生交互和布局，npm run check 需已安装 TypeScript。修改后在原插件页点「重新载入」。
 
 插件权限包括运行本地原生程序、读取工作区列表（workspace.read，仅查询项目顺序）、读取会话摘要和内容、向会话发送回复和转交一次性审批。原生程序通过标准输入输出与插件通信，偏好设置保存在本机。插件自身不向外部服务上传聊天内容。使用 Kettu 发送回复时，沿用会话原来的模型和服务配置。
 
