@@ -1,7 +1,7 @@
 {
   "language": "en",
   "name": "Agent Dock",
-  "description": "Floating macOS edge dock for Kettu bots and sessions with quick replies and approvals.",
+  "description": "Floating macOS dock for Kettu bots and sessions.",
   "tags": [
     "desktop",
     "bots",
@@ -11,11 +11,11 @@
   "locales": {
     "en": {
       "name": "Agent Dock",
-      "description": "Floating macOS edge dock for Kettu bots and sessions with quick replies and approvals."
+      "description": "Floating macOS dock for Kettu bots and sessions."
     },
     "zh-CN": {
       "name": "Agent Dock",
-      "description": "macOS 桌面停靠栏。固定 Bot 主对话和会话，在本机阅读、回复和手动审批。"
+      "description": "macOS 桌面停靠栏，快捷查看、回复和审批。"
     }
   }
 }
