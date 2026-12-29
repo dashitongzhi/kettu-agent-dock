@@ -2,6 +2,19 @@
 
 Apple Silicon · macOS 13 或更新版本。面向本机 Kettu 0.1.112。仓库地址：[dashitongzhi/kettu-agent-dock](https://github.com/dashitongzhi/kettu-agent-dock)。含 Swift 和 JavaScript 源码、测试及本地构建脚本；预编译的 macOS arm64 应用包通过 GitHub Release 发布（SHA-256 与体积已在 `plugin.json` 中固定）。
 
+## 预览
+
+<table>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/dashitongzhi/kettu-agent-dock/main/docs/screenshots/01-dark-chat.png" alt="深色模式对话" width="420" /><br/><sub>深色模式 · 跟随 Kettu 外观与工具步骤</sub></td>
+    <td><img src="https://raw.githubusercontent.com/dashitongzhi/kettu-agent-dock/main/docs/screenshots/02-light-chat.png" alt="浅色模式对话" width="420" /><br/><sub>浅色模式 · 自动适配浅色主题与阴影</sub></td>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/dashitongzhi/kettu-agent-dock/main/docs/screenshots/03-picker-library.png" alt="会话列表与筛选" width="420" /><br/><sub>会话列表 · 最近 / 按项目 / 按状态筛选与固定</sub></td>
+    <td><img src="https://raw.githubusercontent.com/dashitongzhi/kettu-agent-dock/main/docs/screenshots/04-settings.png" alt="设置与双向同步" width="420" /><br/><sub>设置面板 · 与 Kettu 侧边栏双向实时同步</sub></td>
+  </tr>
+</table>
+
 ## 切换会话
 
 小窗展开后，在头像、列表和聊天间切换时，系统图层播放面板轮廓、连接处和阴影的动画。开启系统「减弱动态效果」可跳过动效。
