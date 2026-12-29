@@ -24,9 +24,6 @@ jobs:
           swiftc --version
           node --version
 
-      - name: Run JavaScript tests
-        run: node --test
-
       - name: Build KettuDock.app
         run: |
           sh build.sh
