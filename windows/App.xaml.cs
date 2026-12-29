@@ -19,7 +19,7 @@ public partial class App : Application
 
         _stdio = new StdioClient();
         _stdio.MessageReceived += msg => Dispatcher.BeginInvoke(() => HandleMessage(msg));
-        _stdio.EndOfInput += () => Dispatcher.BeginInvoke(Shutdown);
+        _stdio.EndOfInput += () => Dispatcher.BeginInvoke(() => Shutdown());
         _stdio.StartReading();
 
         _window = new MainWindow(_prefs, _stdio, SendPrefsAsync, RequestCloseAsync);
