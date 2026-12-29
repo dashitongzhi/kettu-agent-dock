@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "kettu-dock",
   "displayName": "Agent Dock",
-  "version": "0.8.10",
+  "version": "0.8.11",
   "description": "macOS 桌面停靠栏，快捷查看、回复和审批。",
   "author": {
     "name": "dashitongzhi"
@@ -58,9 +58,9 @@
           {
             "platform": "darwin",
             "arch": "arm64",
-            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.10/AgentDock-0.8.10-macOS-arm64.zip",
-            "sha256": "0bd83edc591850c731b0f96504aab28cdaaa175e19fdcd9cf10de2e825fe4776",
-            "size": 1810311,
+            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.11/AgentDock-0.8.11-macOS-arm64.zip",
+            "sha256": "0a41aa51b27b87790395f8645862dc15141aebdece1fe68245db2e1066bcdcda",
+            "size": 1767468,
             "run": "KettuDock.app"
           }
         ]
