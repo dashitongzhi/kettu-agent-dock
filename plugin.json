@@ -58,10 +58,18 @@
           {
             "platform": "darwin",
             "arch": "arm64",
-            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.11/AgentDock-0.8.11-macOS-arm64.zip",
-            "sha256": "0a41aa51b27b87790395f8645862dc15141aebdece1fe68245db2e1066bcdcda",
-            "size": 1767468,
-            "run": "KettuDock.app"
+            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.12/AgentDock-0.8.12-macOS-arm64.zip",
+            "sha256": "60fe82cb6e3cc7f0e1cfa3f646772c644ffaca0d1cc8ceffbe11a391cfccdb50",
+            "size": 1767441,
+            "run": "AgentDock.app"
+          },
+          {
+            "platform": "win32",
+            "arch": "x64",
+            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.12/AgentDock-0.8.12-Windows-x64.zip",
+            "sha256": "df3ae37102696cb01a6c8781f2d7e5810536fab2717157fe7d9d36fa4e1d8ce2",
+            "size": 64918537,
+            "run": "AgentDock.exe"
           }
         ]
       },

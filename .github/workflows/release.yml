@@ -164,5 +164,6 @@ jobs:
             echo "- \`$(basename "$win")\`: sha256=\`$(sha256sum "$win" | awk '{print $1}')\`, size=\`$(stat -c%s "$win")\`"
           } >> "$GITHUB_STEP_SUMMARY"
           gh release create "$GITHUB_REF_NAME" "$mac" "$win" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Agent Dock ${version}" \
             --generate-notes
