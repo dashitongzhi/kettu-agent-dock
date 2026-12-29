@@ -1,129 +1,552 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using AgentDock.Core;
 using AgentDock.Platform;
 using AgentDock.Protocol;
+using AgentDock.UI;
 
 namespace AgentDock;
 
 public partial class MainWindow : Window
 {
-    private readonly LocalPrefs _prefs;
-    private readonly StdioClient _stdio;
-    private readonly Func<Task> _sendPrefs;
-    private readonly Func<Task> _requestClose;
-    private readonly Dictionary<string, SessionRow> _rows = new(StringComparer.Ordinal);
-    private List<string> _projectOrder = [];
-    private readonly DispatcherTimer _edgeTimer;
+    private const double RailWidthDip = 72.0;
+    private const double ChatPanelWidthDip = 388.0;
+    private const double ChatPanelHeightDip = 560.0;
+    private const double PickerPanelWidthDip = 332.0;
+    private const double PickerPanelHeightDip = 480.0;
 
-    public MainWindow(
-        LocalPrefs prefs,
-        StdioClient stdio,
-        Func<Task> sendPrefs,
-        Func<Task> requestClose)
+    private readonly DockState _state;
+    private readonly PanelWindow _panel;
+    private readonly NoticeWindow _notice;
+    private readonly DispatcherTimer _edgeTimer;
+    private readonly DispatcherTimer _syncTimer;
+    private DispatcherTimer? _tipDismissTimer;
+
+    private bool _isDark = true;
+    private bool _draggingHandle;
+    private double _dragStartCursorY;
+    private double _dragStartOffset;
+    private bool _wasMouseDown;
+    private string? _draggedPinId;
+    private Point _pinDragStart;
+    private DisplayInfo? _currentDisplay;
+    private RectD _railRectDip;
+
+    public MainWindow(DockState state, PanelWindow panel, NoticeWindow notice)
     {
         InitializeComponent();
-        _prefs = prefs;
-        _stdio = stdio;
-        _sendPrefs = sendPrefs;
-        _requestClose = requestClose;
+        _state = state;
+        _panel = panel;
+        _notice = notice;
 
-        // Edge polling skeleton (GetCursorPos) for auto-hide & hover reveal.
         _edgeTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(250),
+            Interval = TimeSpan.FromMilliseconds(60),
         };
-        _edgeTimer.Tick += (_, _) => PollCursorEdge();
+        _edgeTimer.Tick += (_, _) => OnEdgePoll();
+
+        _syncTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(60),
+        };
+        _syncTimer.Tick += (_, _) => _state.Sync();
+
+        _state.StateChanged += () => Dispatcher.BeginInvoke(RefreshAll);
+        _state.PanelVisibilityRequested += activate => Dispatcher.BeginInvoke(() => UpdatePanelVisibility(activate));
+        _state.DockStarted += () => Dispatcher.BeginInvoke(OnDockStarted);
+        _state.DockStopped += () => Dispatcher.BeginInvoke(OnDockStopped);
+        _state.TipShown += row => Dispatcher.BeginInvoke(() => ScheduleTipDismiss(row));
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
-        Win32.ApplyDockWindowStyles(hwnd);
-        ApplyLayout(_prefs);
+        Win32.ApplyDockWindowStyles(hwnd, noActivate: true);
+        ApplyLayout();
     }
 
-    public void ShowDock(bool activate)
+    public void SetTheme(bool isDark)
     {
-        ShowActivated = activate;
+        _isDark = isDark;
+        _panel.SetTheme(isDark);
+        _notice.SetTheme(isDark);
+        RefreshAll();
+    }
+
+    private void OnDockStarted()
+    {
         if (!IsVisible) Show();
-        ApplyLayout(_prefs);
+        ApplyLayout();
+        ApplyTuckedVisual(_state.Edge.Tucked, animated: false);
         if (!_edgeTimer.IsEnabled) _edgeTimer.Start();
-        if (activate) Activate();
+        if (!_syncTimer.IsEnabled) _syncTimer.Start();
     }
 
-    public void ApplyLayout(LocalPrefs prefs)
+    private void OnDockStopped()
     {
-        var displays = Win32.GetDisplays();
-        var target = displays.FirstOrDefault(d =>
-                !string.IsNullOrEmpty(prefs.Display) &&
-                string.Equals(d.DeviceName, prefs.Display, StringComparison.OrdinalIgnoreCase))
-            ?? displays.FirstOrDefault(d => d.IsPrimary)
-            ?? displays.FirstOrDefault();
-        if (target is null) return;
-
-        var source = PresentationSource.FromVisual(this);
-        var scaleX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-        var scaleY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-
-        var workLeft = target.WorkLeft / scaleX;
-        var workTop = target.WorkTop / scaleY;
-        var workRight = target.WorkRight / scaleX;
-        var workBottom = target.WorkBottom / scaleY;
-
-        Left = prefs.Left ? workLeft : workRight - Width;
-        Top = workTop + Math.Max(0, (workBottom - workTop - Height) / 2.0);
+        _edgeTimer.Stop();
+        _syncTimer.Stop();
+        _tipDismissTimer?.Stop();
+        _panel.Dismiss();
+        if (_notice.IsVisible) _notice.Hide();
+        if (IsVisible) Hide();
     }
 
-    public void SetRows(List<SessionRow> rows, List<string> projectOrder)
+    private void ScheduleTipDismiss(SessionRow row)
     {
-        _rows.Clear();
-        foreach (var row in rows) _rows[row.Id] = row;
-        _projectOrder = projectOrder;
-        UpdateSummary();
-    }
-
-    public void SetProjectOrder(List<string> projectOrder)
-    {
-        _projectOrder = projectOrder;
-    }
-
-    public void UpsertRow(SessionRow row, bool isApproval)
-    {
-        _rows[row.Id] = row;
-        UpdateSummary();
-        if (isApproval)
+        _tipDismissTimer?.Stop();
+        _tipDismissTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
+        _tipDismissTimer.Tick += (_, _) =>
         {
-            // Never steal focus on automatic approval wake-up.
-            ShowDock(activate: false);
+            _tipDismissTimer.Stop();
+            if (_state.Tip?.Id == row.Id && _state.Tip?.Updated == row.Updated)
+            {
+                _state.DismissTip();
+            }
+        };
+        _tipDismissTimer.Start();
+    }
+
+    private void UpdatePanelVisibility(bool activate)
+    {
+        if (string.IsNullOrEmpty(_state.Selected))
+        {
+            _panel.Dismiss();
+        }
+        else
+        {
+            _state.Edge.Evaluate(0, 0, _railRectDip, _state.Prefs.Left, keepOpen: true, Environment.TickCount64 / 1000.0);
+            ApplyTuckedVisual(false, animated: true);
+            ApplyLayout();
+            _panel.Refresh();
+            _panel.Present(activate);
+        }
+        UpdateNoticeWindow();
+    }
+
+    public void RefreshAll()
+    {
+        if (!_state.Running) return;
+        RebuildRailAvatars();
+        UpdatePlusButtonVisual();
+        ApplyLayout();
+        if (!string.IsNullOrEmpty(_state.Selected))
+        {
+            _panel.Refresh();
+        }
+        UpdateNoticeWindow();
+    }
+
+    private void UpdatePlusButtonVisual()
+    {
+        bool open = _state.Selected == "+";
+        PlusDivider.Visibility = _state.VisiblePins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PlusButtonBorder.Background = open
+            ? (Brush)Application.Current.Resources["DockSlateBrush"]
+            : (Brush)Application.Current.Resources["DockWashBrush"];
+        PlusGlyph.Foreground = open
+            ? (Brush)Application.Current.Resources["DockSlateInverseBrush"]
+            : (Brush)Application.Current.Resources["DockSlateBrush"];
+
+        if (ThemeHelper.AnimationsEnabled)
+        {
+            PlusRotate.BeginAnimation(RotateTransform.AngleProperty,
+                new DoubleAnimation(open ? 45 : 0, TimeSpan.FromMilliseconds(160))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                });
+        }
+        else
+        {
+            PlusRotate.Angle = open ? 45 : 0;
         }
     }
 
-    public void RemoveRow(string id)
+    private void RebuildRailAvatars()
     {
-        if (_rows.Remove(id)) UpdateSummary();
+        AvatarStack.Children.Clear();
+        var visible = _state.VisiblePins;
+
+        foreach (var row in visible)
+        {
+            _state.Avatars.TryGetValue(row.Id, out var icon);
+            var badge = AvatarFactory.CreateBadge(
+                row,
+                icon,
+                _isDark,
+                size: 40,
+                showActivityOverlay: true,
+                tucked: _state.Edge.Tucked);
+
+            bool selected = _state.Selected == row.Id;
+            var seat = new Border
+            {
+                Width = 46,
+                Height = 46,
+                Margin = new Thickness(0, 3, 0, 3),
+                CornerRadius = new CornerRadius(12),
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                Child = badge,
+                AllowDrop = true,
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = new ScaleTransform(selected ? 1.1 : 1.0, selected ? 1.1 : 1.0),
+                Tag = row.Id,
+            };
+
+            var displayName = !string.IsNullOrEmpty(icon?.Name) ? icon.Name : row.Title;
+            var sub = !string.IsNullOrEmpty(row.ActivityLabel)
+                ? row.ActivityLabel
+                : (row.Bot && row.Title != displayName ? row.Title : row.Project);
+            seat.ToolTip = string.IsNullOrEmpty(sub) ? displayName : $"{displayName} · {sub}";
+
+            var rowId = row.Id;
+            var isBot = row.Bot;
+
+            seat.MouseEnter += (_, _) =>
+            {
+                if (_state.Selected != rowId)
+                {
+                    seat.RenderTransform = new ScaleTransform(1.06, 1.06);
+                }
+                _state.Prefetch(rowId);
+            };
+            seat.MouseLeave += (_, _) =>
+            {
+                seat.RenderTransform = _state.Selected == rowId
+                    ? new ScaleTransform(1.1, 1.1)
+                    : new ScaleTransform(1.0, 1.0);
+            };
+
+            // Click & Drag-to-reorder
+            seat.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                _draggedPinId = rowId;
+                _pinDragStart = e.GetPosition(this);
+            };
+            seat.PreviewMouseMove += (_, e) =>
+            {
+                if (e.LeftButton == MouseButtonState.Pressed && _draggedPinId == rowId)
+                {
+                    var pos = e.GetPosition(this);
+                    if (Math.Abs(pos.Y - _pinDragStart.Y) > 10)
+                    {
+                        _draggedPinId = null;
+                        DragDrop.DoDragDrop(seat, new DataObject("AgentDockPin", rowId), DragDropEffects.Move);
+                    }
+                }
+            };
+            seat.MouseLeftButtonUp += (_, e) =>
+            {
+                if (_draggedPinId == rowId)
+                {
+                    _draggedPinId = null;
+                    e.Handled = true;
+                    _state.Show(rowId);
+                }
+            };
+            seat.Drop += (_, e) =>
+            {
+                if (e.Data.GetDataPresent("AgentDockPin") && e.Data.GetData("AgentDockPin") is string fromId)
+                {
+                    _state.ReorderPin(fromId, rowId);
+                }
+            };
+
+            // Right-click context menu
+            var menu = new ContextMenu();
+            var openItem = new MenuItem { Header = "在 Kettu 打开" };
+            openItem.Click += (_, _) => _state.OpenInKettu(rowId);
+            var topItem = new MenuItem { Header = isBot ? "移到首位" : "移到会话首位" };
+            topItem.Click += (_, _) => _state.MovePinToTop(rowId);
+            var unpinItem = new MenuItem { Header = "取消固定" };
+            unpinItem.Click += (_, _) => _state.TogglePin(rowId);
+            menu.Items.Add(openItem);
+            menu.Items.Add(topItem);
+            menu.Items.Add(unpinItem);
+            seat.ContextMenu = menu;
+
+            AvatarStack.Children.Add(seat);
+        }
+
+        // Apply top/bottom fade mask when avatars overflow the rail height
+        var maxVisibleHeight = Math.Max(60, Height - 110);
+        bool overflows = visible.Count * 52 > maxVisibleHeight;
+        if (overflows)
+        {
+            AvatarScroller.OpacityMask = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Colors.Transparent, 0.0),
+                    new(Colors.Black, 0.06),
+                    new(Colors.Black, 0.94),
+                    new(Colors.Transparent, 1.0),
+                },
+                new Point(0, 0),
+                new Point(0, 1));
+        }
+        else
+        {
+            AvatarScroller.OpacityMask = null;
+        }
     }
 
-    private void UpdateSummary()
+    public void ApplyLayout()
     {
-        CountText.Text = _rows.Count.ToString();
+        var displays = Win32.GetDisplays();
+        var display = Win32.SelectDisplay(displays, _state.Prefs.Display);
+        if (display is null) return;
+        _currentDisplay = display;
+
+        bool left = _state.Prefs.Left;
+        var scaleX = display.ScaleX;
+        var scaleY = display.ScaleY;
+
+        // Safe vertical lane (reserve small top/bottom margins)
+        var laneTop = display.DipTop + 10;
+        var laneHeight = Math.Max(220, display.DipHeight - Math.Min(96, display.DipHeight * 0.12));
+        var laneLeft = display.DipLeft;
+        var laneWidth = display.DipWidth;
+        var lane = new RectD(laneLeft, laneTop, laneWidth, laneHeight);
+
+        // Adaptive rail height up to lane height
+        var desiredRailHeight = Math.Min(laneHeight, Math.Max(148, _state.VisiblePins.Count * 52 + 106));
+        var offsetKey = display.DeviceName;
+        var offset = _state.Prefs.Offsets.TryGetValue(offsetKey, out var savedOffset)
+            ? Math.Clamp(savedOffset, 0.0, 1.0)
+            : 0.5;
+        var railTop = laneTop + (laneHeight - desiredRailHeight) * offset;
+        var railLeft = left ? laneLeft : (laneLeft + laneWidth - RailWidthDip);
+        _railRectDip = new RectD(railLeft, railTop, RailWidthDip, desiredRailHeight);
+
+        // Orient rail border & edge strip for left vs right screen edge
+        RailBorder.Margin = left ? new Thickness(0, 6, 6, 22) : new Thickness(6, 6, 0, 22);
+        RailBorder.CornerRadius = left ? new CornerRadius(0, 22, 22, 0) : new CornerRadius(22, 0, 0, 22);
+        RailBorder.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1);
+        EdgeStrip.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        EdgeStrip.CornerRadius = left ? new CornerRadius(0, 5, 5, 0) : new CornerRadius(5, 0, 0, 5);
+
+        Width = RailWidthDip;
+        Height = desiredRailHeight;
+        var railHwnd = new WindowInteropHelper(this).Handle;
+        if (railHwnd != IntPtr.Zero)
+        {
+            Win32.MoveWindowPhysical(
+                railHwnd,
+                (int)Math.Round(railLeft * scaleX),
+                (int)Math.Round(railTop * scaleY),
+                (int)Math.Round(RailWidthDip * scaleX),
+                (int)Math.Round(desiredRailHeight * scaleY));
+        }
+        else
+        {
+            Left = railLeft;
+            Top = railTop;
+        }
+
+        // Panel geometry
+        bool isPicker = _state.Selected == "+";
+        var panelW = Math.Min(isPicker ? PickerPanelWidthDip : ChatPanelWidthDip, laneWidth - RailWidthDip - 16);
+        var panelH = Math.Min(isPicker ? PickerPanelHeightDip : ChatPanelHeightDip, laneHeight);
+        var railMidY = railTop + desiredRailHeight / 2.0;
+        var panelX = left ? (laneLeft + RailWidthDip + 10) : (laneLeft + laneWidth - RailWidthDip - 10 - panelW);
+        var panelY = Math.Clamp(railMidY - panelH / 2.0, laneTop, laneTop + laneHeight - panelH);
+        var panelRect = new RectD(panelX, panelY, panelW, panelH);
+
+        _panel.Width = panelW;
+        _panel.Height = panelH;
+        var panelHwnd = new WindowInteropHelper(_panel).Handle;
+        if (panelHwnd != IntPtr.Zero)
+        {
+            Win32.MoveWindowPhysical(
+                panelHwnd,
+                (int)Math.Round(panelX * scaleX),
+                (int)Math.Round(panelY * scaleY),
+                (int)Math.Round(panelW * scaleX),
+                (int)Math.Round(panelH * scaleY));
+        }
+        else
+        {
+            _panel.Left = panelX;
+            _panel.Top = panelY;
+        }
+
+        // Notice geometry via NoticeLayout
+        var noticeW = Math.Min(350, laneWidth - RailWidthDip - 16);
+        var noticeH = Math.Min(laneHeight, _notice.DesiredHeight);
+        var initialNoticeX = left ? (laneLeft + RailWidthDip + 10) : (laneLeft + laneWidth - RailWidthDip - 10 - noticeW);
+        var initialNoticeY = Math.Clamp(railMidY - noticeH / 2.0, laneTop, laneTop + laneHeight - noticeH);
+        var noticeRect = NoticeLayout.ComputeFrame(
+            new RectD(initialNoticeX, initialNoticeY, noticeW, noticeH),
+            string.IsNullOrEmpty(_state.Selected) ? null : panelRect,
+            lane,
+            left);
+
+        _notice.Width = noticeRect.Width;
+        _notice.Height = noticeRect.Height;
+        var noticeHwnd = new WindowInteropHelper(_notice).Handle;
+        if (noticeHwnd != IntPtr.Zero)
+        {
+            Win32.MoveWindowPhysical(
+                noticeHwnd,
+                (int)Math.Round(noticeRect.X * scaleX),
+                (int)Math.Round(noticeRect.Y * scaleY),
+                (int)Math.Round(noticeRect.Width * scaleX),
+                (int)Math.Round(noticeRect.Height * scaleY));
+        }
+        else
+        {
+            _notice.Left = noticeRect.X;
+            _notice.Top = noticeRect.Y;
+        }
     }
 
-    private void PollCursorEdge()
+    private void UpdateNoticeWindow()
     {
-        if (!_prefs.Auto || !IsVisible) return;
+        _notice.Refresh();
+        if (_notice.HasNoticeContent && _state.Running)
+        {
+            ApplyLayout();
+            if (!_notice.IsVisible) _notice.Show();
+            var hwnd = new WindowInteropHelper(_notice).Handle;
+            if (hwnd != IntPtr.Zero) Win32.EnsureTopmostNoActivate(hwnd);
+        }
+        else if (_notice.IsVisible)
+        {
+            _notice.Hide();
+        }
+    }
+
+    private void OnEdgePoll()
+    {
+        if (!_state.Running || !IsVisible) return;
         if (!Win32.GetCursorPos(out var pt)) return;
-        // TODO(windows-mvp): implement tucked thin-strip vs expanded rail transition.
-        _ = pt;
-        _ = _stdio;
-        _ = _sendPrefs;
-        _ = _projectOrder;
+
+        // 1. Dismiss panel if user clicks outside Rail / Panel / Notice
+        bool mouseDown = Win32.IsMouseButtonDown();
+        if (mouseDown && !_wasMouseDown && !string.IsNullOrEmpty(_state.Selected))
+        {
+            bool insideAny = ContainsScreenPoint(this, pt.X, pt.Y)
+                || _panel.ContainsScreenPoint(pt.X, pt.Y)
+                || ContainsScreenPoint(_notice, pt.X, pt.Y);
+            if (!insideAny)
+            {
+                _state.ClosePanel();
+            }
+        }
+        _wasMouseDown = mouseDown;
+
+        // 2. Auto-hide edge strip evaluation
+        var display = _currentDisplay ?? Win32.SelectDisplay(Win32.GetDisplays(), _state.Prefs.Display);
+        if (display is null) return;
+        var mouseDipX = pt.X / display.ScaleX;
+        var mouseDipY = pt.Y / display.ScaleY;
+        var now = Environment.TickCount64 / 1000.0;
+
+        bool changed = _state.Edge.Evaluate(
+            mouseDipX,
+            mouseDipY,
+            _railRectDip,
+            _state.Prefs.Left,
+            _state.KeepEdgeOpen,
+            now);
+
+        if (changed)
+        {
+            ApplyTuckedVisual(_state.Edge.Tucked, animated: true);
+            RebuildRailAvatars();
+        }
+        else if (_state.Edge.Tucked)
+        {
+            // Subtle edge strip growth as cursor approaches
+            EdgeStrip.Width = 6 + 8 * _state.Edge.Proximity;
+            EdgeStrip.Height = Math.Max(48, (_railRectDip.Height - 40) * (0.35 + 0.65 * _state.Edge.Proximity));
+        }
     }
 
-    private async void OnCloseClicked(object sender, RoutedEventArgs e)
+    private void ApplyTuckedVisual(bool tucked, bool animated)
     {
-        _edgeTimer.Stop();
-        await _requestClose();
+        EdgeStrip.Visibility = tucked ? Visibility.Visible : Visibility.Collapsed;
+        var targetX = tucked ? (_state.Prefs.Left ? -RailWidthDip - 10 : RailWidthDip + 10) : 0.0;
+        RailContainer.IsHitTestVisible = !tucked;
+
+        if (animated && ThemeHelper.AnimationsEnabled)
+        {
+            var slide = new DoubleAnimation(targetX, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            RailSlideTransform.BeginAnimation(TranslateTransform.XProperty, slide);
+        }
+        else
+        {
+            RailSlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            RailSlideTransform.X = targetX;
+        }
+    }
+
+    private static bool ContainsScreenPoint(Window win, int screenX, int screenY)
+    {
+        if (!win.IsVisible) return false;
+        var source = PresentationSource.FromVisual(win);
+        var sx = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+        var sy = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+        var left = win.Left * sx;
+        var top = win.Top * sy;
+        return screenX >= left && screenX <= left + win.ActualWidth * sx
+            && screenY >= top && screenY <= top + win.ActualHeight * sy;
+    }
+
+    private void OnAvatarWheel(object sender, MouseWheelEventArgs e)
+    {
+        AvatarScroller.ScrollToVerticalOffset(AvatarScroller.VerticalOffset - e.Delta * 0.4);
+        e.Handled = true;
+    }
+
+    private void OnPlusClicked(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _state.Show("+");
+    }
+
+    private void OnDragHandleDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_currentDisplay is null) return;
+        _draggingHandle = true;
+        _state.Dragging = true;
+        Win32.GetCursorPos(out var pt);
+        _dragStartCursorY = pt.Y / _currentDisplay.ScaleY;
+        _dragStartOffset = _state.Prefs.Offsets.TryGetValue(_currentDisplay.DeviceName, out var v) ? v : 0.5;
+        DragHandle.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnDragHandleMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingHandle || _currentDisplay is null) return;
+        Win32.GetCursorPos(out var pt);
+        var currentY = pt.Y / _currentDisplay.ScaleY;
+        var laneHeight = Math.Max(220, _currentDisplay.DipHeight - Math.Min(96, _currentDisplay.DipHeight * 0.12));
+        var travel = Math.Max(1.0, laneHeight - Height);
+        var nextOffset = Math.Clamp(_dragStartOffset + (currentY - _dragStartCursorY) / travel, 0.0, 1.0);
+        _state.Prefs.Offsets[_currentDisplay.DeviceName] = nextOffset;
+        ApplyLayout();
+    }
+
+    private void OnDragHandleUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingHandle) return;
+        _draggingHandle = false;
+        _state.Dragging = false;
+        DragHandle.ReleaseMouseCapture();
+        _state.SaveAndPublishPrefs();
+        _state.AdvanceApproval();
+        e.Handled = true;
     }
 }

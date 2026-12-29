@@ -12,7 +12,20 @@ public static class Paths
 
     public static string BotsDirectory => Path.Combine(KettuDataRoot, "bots");
 
-    public static string ThreadsDbPath => Path.Combine(KettuDataRoot, "threads.db");
+    /// <summary>
+    /// Kettu stores threads.db under state\threads.db on both macOS and Windows.
+    /// Fall back to root threads.db only if the state path does not exist.
+    /// </summary>
+    public static string ThreadsDbPath
+    {
+        get
+        {
+            var statePath = Path.Combine(KettuDataRoot, "state", "threads.db");
+            if (File.Exists(statePath)) return statePath;
+            var rootPath = Path.Combine(KettuDataRoot, "threads.db");
+            return File.Exists(rootPath) ? rootPath : statePath;
+        }
+    }
 
     public static string PrefsFilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentDock", "prefs.json");
@@ -24,7 +37,18 @@ public static class Paths
             if (File.Exists(PrefsFilePath))
             {
                 var json = File.ReadAllText(PrefsFilePath);
-                return JsonSerializer.Deserialize<LocalPrefs>(json, JsonDefaults.Options) ?? new LocalPrefs();
+                var loaded = JsonSerializer.Deserialize<LocalPrefs>(json, JsonDefaults.Options);
+                if (loaded is not null)
+                {
+                    loaded.Pins ??= [];
+                    loaded.HiddenBots ??= [];
+                    loaded.Offsets ??= new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    if (loaded.Grouping is not ("最近" or "按项目" or "按状态"))
+                    {
+                        loaded.Grouping = "最近";
+                    }
+                    return loaded;
+                }
             }
         }
         catch (Exception ex)
@@ -48,17 +72,38 @@ public static class Paths
         }
     }
 
-    public static void OpenSession(string sessionId)
+    public static string BuildSessionUri(string sessionId) =>
+        $"kettu://session/{Uri.EscapeDataString(sessionId)}";
+
+    public static bool OpenSession(string sessionId)
     {
-        if (string.IsNullOrWhiteSpace(sessionId)) return;
-        var uri = $"kettu://session/{Uri.EscapeDataString(sessionId)}";
+        if (string.IsNullOrWhiteSpace(sessionId)) return false;
+        var uri = BuildSessionUri(sessionId);
         try
         {
             Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+            return true;
         }
         catch (Exception ex)
         {
             StdioClient.LogError($"Failed to open deep link {uri}: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool OpenExternalUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme is not ("http" or "https")) return false;
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StdioClient.LogError($"Failed to open URL {url}: {ex.Message}");
+            return false;
         }
     }
 }

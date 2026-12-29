@@ -3,6 +3,8 @@ build/
 windows/bin/
 windows/obj/
 windows/out/
+windows.Tests/bin/
+windows.Tests/obj/
 HANDOFF.md
 .DS_Store
 *.zip

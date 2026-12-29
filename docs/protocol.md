@@ -246,14 +246,14 @@ Error response for an operation (`history`, `send`, `answer`, `prefetch`, etc.).
 
 These are **not** sent over stdio; each native helper reads them read-only when present:
 
-| Purpose | macOS | Windows (to verify on host) |
+| Purpose | macOS | Windows (verified on host) |
 | --- | --- | --- |
 | Kettu data root | `~/Library/Application Support/Kettu/` | `%APPDATA%\Kettu\` |
-| Bot metadata & avatars | `<root>/bots/<id>/bot.json`, `avatar.{png,jpg,webp}` | Same relative structure |
-| Pending card inspection | `<root>/threads.db` (SQLite, read-only) | Same relative structure |
-| Preset colors | `KettuDock.app/Contents/Resources/colors.json` | Bundled next to `AgentDock.exe` (`assets/colors.json`) |
+| Bot metadata & avatars | `<root>/bots/<id>/bot.json`, `avatar.{png,jpg,webp}` | Same relative structure (`%APPDATA%\Kettu\bots\<id>\` when bots exist; `state\bots.db` also present) |
+| Pending card inspection | `<root>/state/threads.db` (SQLite, read-only) | `%APPDATA%\Kettu\state\threads.db` (SQLite `Mode=ReadOnly`; same `entries` schema with `json` / `KTGZ:` payloads) |
+| Preset colors & artwork | `KettuDock.app/Contents/Resources/` | Embedded in `AgentDock.exe` (`colors.json` + origami presets + `marks/*.png`, single-file safe) |
 | Dock preferences | `NSUserDefaults` (`local.kettu.edge-dock`) | `%LOCALAPPDATA%\AgentDock\prefs.json` |
-| Deep link to Kettu | `kettu://session/<id>` via `NSWorkspace` | `kettu://session/<id>` via shell URI launch |
+| Deep link to Kettu | `kettu://session/<id>` via `NSWorkspace` | `kettu://session/<id>` via `HKCU\Software\Classes\kettu\shell\open\command` |
 | Theme fallback | `NSApp.effectiveAppearance` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` |
 
 ### Windows Behavioral Notes

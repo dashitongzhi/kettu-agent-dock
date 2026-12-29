@@ -1,24 +1,19 @@
-# Agent Dock for Windows (Skeleton)
+# Agent Dock for Windows
 
-This folder is the C# / WPF (.NET 8) companion app skeleton matching [docs/protocol.md](../docs/protocol.md).
+C# / .NET 8 WPF companion app matching [docs/protocol.md](../docs/protocol.md) and macOS `native/*.swift` feature parity.
 
-## Current Status
+## Implemented Features
 
-- Implemented:
-  - UTF-8 NDJSON stdio transport (`Protocol/StdioClient.cs`, `Protocol/Messages.cs`) with 1 MB guard and clean exit on stdin EOF.
-  - Win32 dock window styles (`WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`), monitor enumeration by device name, and `PerMonitorV2` DPI manifest (`Platform/Win32.cs`, `app.manifest`).
-  - Theme syncing (`dark` / `light` / `system`) with `AppsUseLightTheme` registry fallback (`Platform/ThemeHelper.cs`).
-  - `%APPDATA%\Kettu\` read-only path constants, `%LOCALAPPDATA%\AgentDock\prefs.json` storage, and `kettu://session/<id>` deep-link helper (`Platform/Paths.cs`).
-  - Minimal edge-dock shell window wired to `boot` / `start` / `show` / `config` / `colorMode` / `list` / `close`.
-- Pending (next phase on Windows host):
-  - Bot avatar rail & picker (`最近` / `按项目` / `按状态`) reading `bots/<id>/bot.json` and `avatar.{png,jpg,webp}`.
-  - Chat preview, streaming `live` updates, Markdown rendering, collapsible tool steps, and reply composer.
-  - Inline permission approval actions (`allow_once` / `deny`) and read-only `threads.db` question-card preview.
-  - Tucked thin-strip hover animation and smooth geometry transitions.
+- **Stdio NDJSON transport** (`Protocol/StdioClient.cs`, `Protocol/Messages.cs`): UTF-8 no-BOM, LF-delimited, 1 MB guard, zero logs on `stdout`, immediate clean exit on `stdin` EOF.
+- **Full protocol & state machine** (`Core/DockState.cs`, `Core/RecentPages.cs`): `boot`, `hello`, `prefs`, `history` (`quick: true` 2-stage preview + `before` pagination + `token` guard), `prefetch`, `unwatch`, `send` (`<= 100,000` chars, blocked while waiting), `answer` (`allow_once` / `deny`), `close`, and all 17 inbound events; 12-session / 10-turn / 3-minute in-memory preview cache cleared on close.
+- **Bot avatars, agent marks, grouping & rail** (`Core/BotIconStore.cs`, `Core/Grouping.cs`, `UI/AvatarFactory.cs`, `MainWindow.xaml.cs`): read-only `%APPDATA%\Kettu\bots\<id>\bot.json` + `avatar.{png,jpg,webp}` + embedded origami presets & `marks/*-{dark,light}.png`; 9-dot animated `ActivityIndicator` (including `backgroundWork`); drag-to-reorder; right-click menu; adaptive height with fade-masked hidden-scrollbar scroll; `+` picker with search, `最近` / `按项目` (following `projectOrder`) / `按状态` grouping.
+- **Chat preview, live stream, tool runs & question outline** (`Core/ReplyParser.cs`, `Core/OutlineScale.cs`, `UI/ReplyRenderer.cs`, `PanelWindow.xaml.cs`): Markdown headings/bold/italic/code/safe `http(s)` links + `ui` table/link cards; collapsible `ToolRun` (up to 24 steps, 360-char tail output, below reply while running and above when finished); left short-line question outline with hover list & jump highlight; reply composer preserving drafts per session.
+- **Approvals, read-only `threads.db` question preview & alerts** (`Core/PendingStore.cs`, `Core/NoticeLayout.cs`, `NoticeWindow.xaml.cs`): focus-safe `approval` auto-open queue (`WS_EX_NOACTIVATE`), inline/floating `request` permission actions matched strictly by `request.id`, strict `Mode=ReadOnly` `%APPDATA%\Kettu\state\threads.db` inspection (`KTGZ:` gzip supported, 96-row / 512 KB cap) with `kettu://session/<id>` jump (no UI Automation), and toggleable completion toasts.
+- **Auto-hide edge strip, mixed-DPI & themes** (`Core/EdgeController.cs`, `Core/Motion.cs`, `Platform/Win32.cs`, `Platform/ThemeHelper.cs`): `PerMonitorV2` + `GetDpiForMonitor` monitor layout by `DeviceName`, 0.9s leave delay edge strip (`显示小条` / `保持展开`), bidirectional Kettu `config` / `prefs` sync, `dark` / `light` / `system` (`AppsUseLightTheme`) theme sync, respecting `SystemParameters.ClientAreaAnimation`.
 
-## Build (Windows, .NET 8 SDK)
+## Build, Test & Publish (Windows, .NET 8 SDK)
 
 ```powershell
-dotnet build windows/AgentDock.csproj -c Release
+dotnet test windows.Tests/AgentDock.Tests.csproj -c Release
 dotnet publish windows/AgentDock.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows/out
 ```

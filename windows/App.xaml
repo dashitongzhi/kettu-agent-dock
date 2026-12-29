@@ -4,9 +4,24 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <SolidColorBrush x:Key="DockSurfaceBrush" Color="#1D1F25"/>
-        <SolidColorBrush x:Key="DockBorderBrush" Color="#2EFFFFFF"/>
+        <SolidColorBrush x:Key="DockBorderBrush" Color="#28FFFFFF"/>
+        <SolidColorBrush x:Key="DockDividerBrush" Color="#1EFFFFFF"/>
         <SolidColorBrush x:Key="DockTextBrush" Color="#F2F3F5"/>
         <SolidColorBrush x:Key="DockSubtextBrush" Color="#9EA3AE"/>
-        <SolidColorBrush x:Key="DockStripBrush" Color="#CC3A3F4B"/>
+        <SolidColorBrush x:Key="DockWashBrush" Color="#14FFFFFF"/>
+        <SolidColorBrush x:Key="DockHoverBrush" Color="#1AFFFFFF"/>
+        <SolidColorBrush x:Key="DockSlateBrush" Color="#F2F2F2"/>
+        <SolidColorBrush x:Key="DockSlateInverseBrush" Color="#1D1F25"/>
+        <SolidColorBrush x:Key="DockStripBrush" Color="#252831"/>
+        <SolidColorBrush x:Key="DockToolBgBrush" Color="#2E3038"/>
+        <SolidColorBrush x:Key="DockCodeBgBrush" Color="#15171C"/>
+        <SolidColorBrush x:Key="DockAccentBrush" Color="#5B9BF8"/>
+        <SolidColorBrush x:Key="DockWarningBrush" Color="#FF9F0A"/>
+        <SolidColorBrush x:Key="DockWarningWashBrush" Color="#24FF9F0A"/>
+        <SolidColorBrush x:Key="DockErrorBrush" Color="#FF5A5F"/>
+        <SolidColorBrush x:Key="DockActivityBrush" Color="#5CDBA1"/>
+        <SolidColorBrush x:Key="DockUnreadBrush" Color="#5B9BF8"/>
+        <SolidColorBrush x:Key="DockHighlightBrush" Color="#305B9BF8"/>
+        <SolidColorBrush x:Key="DockCardBgBrush" Color="#16FFFFFF"/>
     </Application.Resources>
 </Application>

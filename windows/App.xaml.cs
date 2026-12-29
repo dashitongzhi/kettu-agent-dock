@@ -1,143 +1,106 @@
 using System.Windows;
+using AgentDock.Core;
 using AgentDock.Platform;
 using AgentDock.Protocol;
+using Microsoft.Win32;
 
 namespace AgentDock;
 
 public partial class App : Application
 {
     private StdioClient? _stdio;
-    private MainWindow? _window;
-    private LocalPrefs _prefs = new();
-    private bool _running;
+    private DockState? _state;
+    private MainWindow? _railWindow;
+    private PanelWindow? _panelWindow;
+    private NoticeWindow? _noticeWindow;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _prefs = Paths.LoadPrefs();
-        ThemeHelper.ApplyPalette(Resources, ThemeHelper.ResolveIsDark("system"));
+
+        var prefs = Paths.LoadPrefs();
+        var isDark = ThemeHelper.ResolveIsDark("system");
+        ThemeHelper.ApplyPalette(Resources, isDark);
 
         _stdio = new StdioClient();
-        _stdio.MessageReceived += msg => Dispatcher.BeginInvoke(() => HandleMessage(msg));
-        _stdio.EndOfInput += () => Dispatcher.BeginInvoke(() => Shutdown());
+        _state = new DockState(
+            prefs: prefs,
+            send: payload => _ = _stdio.SendAsync(payload),
+            savePrefs: Paths.SavePrefs,
+            getScreens: () => Win32.GetDisplays().Select(d => d.DeviceName).ToList(),
+            openSessionUrl: Paths.OpenSession,
+            readCards: id => PendingStore.Load(id),
+            readBotIcons: ids => BotIconStore.Read(ids, Paths.BotsDirectory));
+
+        _panelWindow = new PanelWindow(_state);
+        _noticeWindow = new NoticeWindow(_state);
+        _railWindow = new MainWindow(_state, _panelWindow, _noticeWindow);
+        _railWindow.SetTheme(isDark);
+
+        _state.ColorModeChanged += mode => Dispatcher.BeginInvoke(() =>
+        {
+            var dark = ThemeHelper.ResolveIsDark(mode);
+            ThemeHelper.ApplyPalette(Resources, dark);
+            _railWindow?.SetTheme(dark);
+        });
+
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
+        _stdio.MessageReceived += OnInboundMessage;
+        _stdio.EndOfInput += () => Dispatcher.BeginInvoke(() => Shutdown(0));
         _stdio.StartReading();
 
-        _window = new MainWindow(_prefs, _stdio, SendPrefsAsync, RequestCloseAsync);
-        await _stdio.SendAsync(new { type = "boot" });
+        _state.SendBoot();
     }
 
-    private void HandleMessage(InboundMessage msg)
+    private void OnInboundMessage(InboundMessage msg)
     {
-        if (_window is null || _stdio is null) return;
-
-        switch (msg.Type)
+        // Pre-parse latest replies on the background stdio thread before dispatching to UI.
+        if (msg.Type is "history" or "live" or "prefetch" && msg.Turns is { Count: > 0 } turns)
         {
-            case "start":
-            case "show":
-                _running = true;
-                if (msg.ColorMode is not null)
+            int tailStart = Math.Max(0, turns.Count - 2);
+            for (int i = tailStart; i < turns.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(turns[i].Assistant))
                 {
-                    ThemeHelper.ApplyPalette(Resources, ThemeHelper.ResolveIsDark(msg.ColorMode));
+                    PreparedReply.Prepare(turns[i].Assistant);
                 }
-                _window.ShowDock(activate: msg.Type == "show");
-                _ = _stdio.SendAsync(new { type = "hello", pins = _prefs.Pins.Take(25).ToArray() });
-                _ = SendPrefsAsync();
-                break;
-
-            case "colorMode":
-                ThemeHelper.ApplyPalette(Resources, ThemeHelper.ResolveIsDark(msg.ColorMode));
-                break;
-
-            case "config":
-                if (msg.Left is bool left) _prefs.Left = left;
-                if (msg.Auto is bool auto) _prefs.Auto = auto;
-                if (msg.Quiet is bool quiet) _prefs.Quiet = quiet;
-                if (msg.Display is string display) _prefs.Display = display;
-                if (msg.Grouping is string grouping && grouping is "最近" or "按项目" or "按状态")
+            }
+            Dispatcher.BeginInvoke(() => _state?.Accept(msg));
+            if (tailStart > 0)
+            {
+                Task.Run(() =>
                 {
-                    _prefs.Grouping = grouping;
-                }
-                Paths.SavePrefs(_prefs);
-                _window.ApplyLayout(_prefs);
-                break;
-
-            case "list":
-                if (msg.ColorMode is not null)
-                {
-                    ThemeHelper.ApplyPalette(Resources, ThemeHelper.ResolveIsDark(msg.ColorMode));
-                }
-                _window.SetRows(msg.Rows ?? [], msg.ProjectOrder ?? []);
-                break;
-
-            case "projects":
-                _window.SetProjectOrder(msg.ProjectOrder ?? []);
-                break;
-
-            case "update":
-            case "finished":
-            case "approval":
-                if (msg.Row is not null) _window.UpsertRow(msg.Row, isApproval: msg.Type == "approval");
-                break;
-
-            case "remove":
-                if (msg.Row is not null) _window.RemoveRow(msg.Row.Id);
-                break;
-
-            case "request":
-                // TODO(windows-mvp): render inline permission request actions (allow_once / deny)
-                // matched strictly by session approval state, never by request title.
-                break;
-
-            case "answered":
-            case "history":
-            case "prefetch":
-            case "live":
-            case "sent":
-                // TODO(windows-mvp): bind chat preview, streaming output, and reply composer.
-                break;
-
-            case "error":
-                StdioClient.LogError($"Host error ({msg.Operation}): {msg.Detail}");
-                break;
+                    for (int i = tailStart - 1; i >= 0; i--)
+                    {
+                        if (!string.IsNullOrEmpty(turns[i].Assistant))
+                        {
+                            PreparedReply.Prepare(turns[i].Assistant);
+                        }
+                    }
+                });
+            }
+            return;
         }
+
+        Dispatcher.BeginInvoke(() => _state?.Accept(msg));
     }
 
-    private Task SendPrefsAsync()
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        if (!_running || _stdio is null) return Task.CompletedTask;
-        var screens = Win32.GetDisplays()
-            .Select(d => d.DeviceName)
-            .Distinct(StringComparer.Ordinal)
-            .Take(12)
-            .ToArray();
-        var ver = typeof(App).Assembly.GetName().Version;
-        var version = ver is null ? "0.8.11" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
-        return _stdio.SendAsync(new
+        Dispatcher.BeginInvoke(() =>
         {
-            type = "prefs",
-            left = _prefs.Left,
-            auto = _prefs.Auto,
-            quiet = _prefs.Quiet,
-            display = _prefs.Display,
-            screens,
-            grouping = _prefs.Grouping,
-            pinnedCount = Math.Min(25, _prefs.Pins.Count),
-            version,
+            if (_state?.Running == true)
+            {
+                _railWindow?.ApplyLayout();
+                _state.SendPrefs();
+            }
         });
-    }
-
-    private async Task RequestCloseAsync()
-    {
-        _running = false;
-        _window?.Hide();
-        if (_stdio is not null)
-        {
-            await _stdio.SendAsync(new { type = "close" });
-        }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _stdio?.Dispose();
         base.OnExit(e);
     }

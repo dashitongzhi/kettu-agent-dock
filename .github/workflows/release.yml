@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'windows/**'
+      - 'windows.Tests/**'
       - 'docs/protocol.md'
       - '.github/workflows/release.yml'
     tags:
@@ -87,7 +88,14 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Build and publish Windows x64 skeleton
+      - name: Run Windows unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet test windows.Tests/AgentDock.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and publish Windows x64
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -99,11 +107,12 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -o windows/out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $zip = "AgentDock-skeleton-Windows-x64.zip"
+          $version = (Get-Content plugin.json | ConvertFrom-Json).version
+          $zip = "AgentDock-$version-Windows-x64.zip"
           Compress-Archive -Path "windows/out/*" -DestinationPath $zip -Force
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item $zip).Length
-          "### Windows skeleton build" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "### Windows x64 build" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- File: ``$zip``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- SHA-256: ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- Size: ``$size`` bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
@@ -111,6 +120,6 @@ jobs:
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AgentDock-skeleton-Windows-x64
-          path: AgentDock-skeleton-Windows-x64.zip
+          name: AgentDock-Windows-x64
+          path: AgentDock-*-Windows-x64.zip
           retention-days: 14
