@@ -331,7 +331,7 @@ public sealed class DockState
             .Take(12)
             .ToArray();
         var ver = typeof(DockState).Assembly.GetName().Version;
-        var version = ver is null ? "0.8.11" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
+        var version = ver is null ? "0.8.12" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
         _send(new
         {
             type = "prefs",

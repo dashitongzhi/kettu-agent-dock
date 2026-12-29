@@ -1,6 +1,6 @@
-# Agent Dock 0.8.11
+# Agent Dock 0.8.12
 
-Apple Silicon · macOS 13 或更新版本。面向本机 Kettu 0.1.112。仓库地址：[dashitongzhi/kettu-agent-dock](https://github.com/dashitongzhi/kettu-agent-dock)。含 Swift 和 JavaScript 源码、测试及本地构建脚本；预编译的 macOS arm64 应用包通过 GitHub Release 发布（SHA-256 与体积已在 `plugin.json` 中固定）。
+Apple Silicon（macOS 13+）与 Windows x64（.NET 8 自包含单文件）。面向本机 Kettu 0.1.112。仓库地址：[dashitongzhi/kettu-agent-dock](https://github.com/dashitongzhi/kettu-agent-dock)。含 Swift、C# / WPF 和 JavaScript 源码、测试及构建脚本；预编译的 macOS arm64 与 Windows x64 应用包通过 GitHub Release 发布（SHA-256 与体积已在 `plugin.json` 中固定）。
 
 ## 预览
 

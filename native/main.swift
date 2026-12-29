@@ -422,7 +422,7 @@ final class Dock: NSObject, ObservableObject, NSApplicationDelegate {
       "screens": NSScreen.screens.map(\.localizedName),
       "grouping": prefs.string(forKey: "dockListGrouping") ?? ListGrouping.recent.rawValue,
       "pinnedCount": pins.count,
-      "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.8.10",
+      "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.8.12",
     ])
   }
 

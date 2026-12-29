@@ -2,8 +2,8 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "agent-dock",
   "displayName": "Agent Dock",
-  "version": "0.8.11",
-  "description": "macOS 桌面停靠栏，快捷查看、回复和审批。",
+  "version": "0.8.12",
+  "description": "macOS / Windows 桌面停靠栏，快捷查看、回复和审批。",
   "author": {
     "name": "dashitongzhi"
   },
@@ -20,8 +20,8 @@
         "en": "Agent Dock"
       },
       "description": {
-        "zh-CN": "macOS 桌面停靠栏，快捷查看、回复和审批。",
-        "en": "Floating macOS dock for Kettu bots and sessions."
+        "zh-CN": "macOS / Windows 桌面停靠栏，快捷查看、回复和审批。",
+        "en": "Floating desktop dock for Kettu bots and sessions."
       },
       "permissions": [
         "native",

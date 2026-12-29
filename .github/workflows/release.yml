@@ -32,11 +32,11 @@ jobs:
           swiftc --version
           node --version
 
-      - name: Build KettuDock.app
+      - name: Build AgentDock.app
         run: |
           sh build.sh
-          file build/KettuDock.app/Contents/MacOS/KettuDock
-          codesign --verify --deep --strict build/KettuDock.app
+          file build/AgentDock.app/Contents/MacOS/AgentDock
+          codesign --verify --deep --strict build/AgentDock.app
 
       - name: Run offline native tests
         run: sh test/native.sh --offline
@@ -45,12 +45,13 @@ jobs:
         id: pkg
         run: |
           set -eu
-          version="${GITHUB_REF_NAME#v}"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
             version="$(node -p "require('./plugin.json').version")"
           fi
           zip="AgentDock-${version}-macOS-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent build/KettuDock.app "$zip"
+          ditto -c -k --sequesterRsrc --keepParent build/AgentDock.app "$zip"
           sha256="$(shasum -a 256 "$zip" | awk '{print $1}')"
           size="$(stat -f%z "$zip")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -58,7 +59,7 @@ jobs:
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           {
-            echo "### Built artifact"
+            echo "### Built macOS artifact"
             echo "- File: \`$zip\`"
             echo "- SHA-256: \`$sha256\`"
             echo "- Size: \`$size\` bytes"
@@ -69,14 +70,12 @@ jobs:
         with:
           subject-path: ${{ steps.pkg.outputs.zip }}
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" \
-            --title "Agent Dock ${{ steps.pkg.outputs.version }}" \
-            --generate-notes
+      - name: Upload macOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgentDock-macOS-arm64
+          path: ${{ steps.pkg.outputs.zip }}
+          retention-days: 14
 
   build-windows-x64:
     runs-on: windows-latest
@@ -96,6 +95,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build and publish Windows x64
+        id: pkg
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -107,19 +107,62 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -o windows/out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = (Get-Content plugin.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            $version = (Get-Content plugin.json | ConvertFrom-Json).version
+          }
           $zip = "AgentDock-$version-Windows-x64.zip"
           Compress-Archive -Path "windows/out/*" -DestinationPath $zip -Force
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item $zip).Length
-          "### Windows x64 build" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip=$zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "### Built Windows artifact" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- File: ``$zip``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- SHA-256: ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "- Size: ``$size`` bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ steps.pkg.outputs.zip }}
 
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
           name: AgentDock-Windows-x64
-          path: AgentDock-*-Windows-x64.zip
+          path: ${{ steps.pkg.outputs.zip }}
           retention-days: 14
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos-arm64, build-windows-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          mac="release-assets/AgentDock-${version}-macOS-arm64.zip"
+          win="release-assets/AgentDock-${version}-Windows-x64.zip"
+          ls -lh "$mac" "$win"
+          {
+            echo "### Release v${version} checksums"
+            echo "- \`$(basename "$mac")\`: sha256=\`$(sha256sum "$mac" | awk '{print $1}')\`, size=\`$(stat -c%s "$mac")\`"
+            echo "- \`$(basename "$win")\`: sha256=\`$(sha256sum "$win" | awk '{print $1}')\`, size=\`$(stat -c%s "$win")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$GITHUB_REF_NAME" "$mac" "$win" \
+            --title "Agent Dock ${version}" \
+            --generate-notes

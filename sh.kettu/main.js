@@ -63,7 +63,7 @@ const defaultDockPrefs = {
   screens: [],
   grouping: "最近",
   pinnedCount: 0,
-  version: "0.8.11",
+  version: "0.8.12",
 };
 const validGroupings = new Set(["最近", "按项目", "按状态"]);
 /** @type {string | undefined} */
@@ -125,8 +125,8 @@ async function buildSettingsPage(req) {
         level: 1,
         text: "Agent Dock",
         description: zh
-          ? "macOS 桌面停靠栏。直接在此开关停靠栏并调整位置、自动收起、提醒和分组。"
-          : "macOS Agent Dock. Toggle visibility and adjust position, auto-hide, alerts, and grouping.",
+          ? "桌面停靠栏（macOS / Windows）。直接在此开关停靠栏并调整位置、自动收起、提醒和分组。"
+          : "Agent Dock (macOS / Windows). Toggle visibility and adjust position, auto-hide, alerts, and grouping.",
         icon: "settings",
         badges: [
           {

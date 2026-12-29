@@ -1,6 +1,6 @@
 # Agent Dock Stdio Protocol (v1)
 
-The cross-platform plugin script (`sh.kettu/main.js`) communicates with each platform's native companion binary (`KettuDock.app` on macOS, `AgentDock.exe` on Windows) over **stdin / stdout** using UTF-8, **newline-delimited JSON (NDJSON)**.
+The cross-platform plugin script (`sh.kettu/main.js`) communicates with each platform's native companion binary (`AgentDock.app` on macOS, `AgentDock.exe` on Windows) over **stdin / stdout** using UTF-8, **newline-delimited JSON (NDJSON)**.
 
 ## Transport Rules
 
@@ -40,7 +40,7 @@ Reports current local dock preferences to keep the Kettu sidebar settings page (
   "screens": ["Built-in Retina Display"],
   "grouping": "最近",
   "pinnedCount": 3,
-  "version": "0.8.11"
+  "version": "0.8.12"
 }
 ```
 - `grouping`: one of `"最近"`, `"按项目"`, `"按状态"`.
@@ -251,7 +251,7 @@ These are **not** sent over stdio; each native helper reads them read-only when 
 | Kettu data root | `~/Library/Application Support/Kettu/` | `%APPDATA%\Kettu\` |
 | Bot metadata & avatars | `<root>/bots/<id>/bot.json`, `avatar.{png,jpg,webp}` | Same relative structure (`%APPDATA%\Kettu\bots\<id>\` when bots exist; `state\bots.db` also present) |
 | Pending card inspection | `<root>/state/threads.db` (SQLite, read-only) | `%APPDATA%\Kettu\state\threads.db` (SQLite `Mode=ReadOnly`; same `entries` schema with `json` / `KTGZ:` payloads) |
-| Preset colors & artwork | `KettuDock.app/Contents/Resources/` | Embedded in `AgentDock.exe` (`colors.json` + origami presets + `marks/*.png`, single-file safe) |
+| Preset colors & artwork | `AgentDock.app/Contents/Resources/` | Embedded in `AgentDock.exe` (`colors.json` + origami presets + `marks/*.png`, single-file safe) |
 | Dock preferences | `NSUserDefaults` (`local.kettu.edge-dock`) | `%LOCALAPPDATA%\AgentDock\prefs.json` |
 | Deep link to Kettu | `kettu://session/<id>` via `NSWorkspace` | `kettu://session/<id>` via `HKCU\Software\Classes\kettu\shell\open\command` |
 | Theme fallback | `NSApp.effectiveAppearance` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` |

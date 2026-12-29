@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>AgentDock</AssemblyName>
     <RootNamespace>AgentDock</RootNamespace>
-    <Version>0.8.11</Version>
+    <Version>0.8.12</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
