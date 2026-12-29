@@ -1,5 +1,8 @@
 node_modules/
 build/
+windows/bin/
+windows/obj/
+windows/out/
 HANDOFF.md
 .DS_Store
 *.zip

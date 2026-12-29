@@ -1,0 +1,61 @@
+<Window x:Class="AgentDock.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Agent Dock"
+        Width="72"
+        Height="260"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize">
+    <Border Margin="6"
+            CornerRadius="18"
+            Background="{DynamicResource DockSurfaceBrush}"
+            BorderBrush="{DynamicResource DockBorderBrush}"
+            BorderThickness="1">
+        <Grid Margin="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0"
+                       Text="AD"
+                       HorizontalAlignment="Center"
+                       FontWeight="SemiBold"
+                       FontSize="12"
+                       Foreground="{DynamicResource DockTextBrush}"
+                       Margin="0,2,0,8"/>
+
+            <StackPanel x:Name="StatusStack"
+                        Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <TextBlock x:Name="CountText"
+                           Text="0"
+                           HorizontalAlignment="Center"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource DockTextBrush}"/>
+                <TextBlock Text="sessions"
+                           HorizontalAlignment="Center"
+                           FontSize="9"
+                           Foreground="{DynamicResource DockSubtextBrush}"/>
+            </StackPanel>
+
+            <Button Grid.Row="2"
+                    Content="×"
+                    Height="24"
+                    Margin="0,8,0,0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Foreground="{DynamicResource DockSubtextBrush}"
+                    ToolTip="Close Agent Dock"
+                    Click="OnCloseClicked"/>
+        </Grid>
+    </Border>
+</Window>

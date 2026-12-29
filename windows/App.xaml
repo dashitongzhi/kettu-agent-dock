@@ -1,0 +1,12 @@
+<Application x:Class="AgentDock.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <SolidColorBrush x:Key="DockSurfaceBrush" Color="#1D1F25"/>
+        <SolidColorBrush x:Key="DockBorderBrush" Color="#2EFFFFFF"/>
+        <SolidColorBrush x:Key="DockTextBrush" Color="#F2F3F5"/>
+        <SolidColorBrush x:Key="DockSubtextBrush" Color="#9EA3AE"/>
+        <SolidColorBrush x:Key="DockStripBrush" Color="#CC3A3F4B"/>
+    </Application.Resources>
+</Application>
