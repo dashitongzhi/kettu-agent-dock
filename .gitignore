@@ -1,0 +1,5 @@
+node_modules/
+build/
+HANDOFF.md
+.DS_Store
+*.zip

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "kettu-dock",
+  "displayName": "Agent Dock",
+  "version": "0.8.10",
+  "description": "macOS 桌面 Agent Dock。固定 Bot 主对话和会话，在本机阅读、回复和手动审批。仅连接 Kettu。",
+  "author": {
+    "name": "dashitongzhi"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "repository": "https://github.com/dashitongzhi/kettu-agent-dock",
+  "category": "desktop",
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "api": 1,
+      "script": "./sh.kettu/main.js",
+      "title": {
+        "zh-CN": "Agent Dock",
+        "en": "Agent Dock"
+      },
+      "description": {
+        "zh-CN": "macOS 桌面停靠栏。固定 Bot 主对话和会话，在本机阅读、回复和手动审批。",
+        "en": "Floating macOS edge dock for Kettu bots and sessions with quick replies and approvals."
+      },
+      "permissions": [
+        "native",
+        "sessions.summary",
+        "workspace.read",
+        "sessions.content",
+        "sessions.control",
+        "requests.answer"
+      ],
+      "events": [
+        "workspace.changed",
+        "session.activityChanged",
+        "session.output",
+        "session.needsUser",
+        "session.created",
+        "session.archived",
+        "session.renamed",
+        "session.unarchived",
+        "session.turnEnded"
+      ],
+      "channels": [
+        {
+          "id": "dock",
+          "title": {
+            "zh-CN": "桌面侧栏 · 开启权限请求以就地审批",
+            "en": "Dock · enable permission requests to answer here"
+          }
+        }
+      ],
+      "native": {
+        "source": "https://github.com/dashitongzhi/kettu-agent-dock",
+        "start": "auto",
+        "programs": [
+          {
+            "platform": "darwin",
+            "arch": "arm64",
+            "url": "https://github.com/dashitongzhi/kettu-agent-dock/releases/download/v0.8.10/AgentDock-0.8.10-macOS-arm64.zip",
+            "sha256": "0bd83edc591850c731b0f96504aab28cdaaa175e19fdcd9cf10de2e825fe4776",
+            "size": 1810311,
+            "run": "KettuDock.app"
+          }
+        ]
+      },
+      "views": [
+        {
+          "id": "settings",
+          "kind": "page",
+          "title": {
+            "zh-CN": "Agent Dock",
+            "en": "Agent Dock"
+          },
+          "description": {
+            "zh-CN": "查看 Agent Dock 状态并调整位置、自动收起、提醒和分组设置。",
+            "en": "Manage Agent Dock visibility, position, auto-hide, alerts, and grouping."
+          },
+          "icon": "settings",
+          "pane": true
+        }
+      ],
+      "actions": [
+        {
+          "id": "open",
+          "title": {
+            "zh-CN": "显示 Agent Dock",
+            "en": "Show Agent Dock"
+          },
+          "icon": "list"
+        }
+      ]
+    }
+  }
+}
