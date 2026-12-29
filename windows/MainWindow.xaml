@@ -80,19 +80,22 @@
                                 Cursor="Hand"
                                 ToolTip="固定 Bot 或对话 · 设置"
                                 MouseLeftButtonUp="OnPlusClicked">
-                            <TextBlock x:Name="PlusGlyph"
-                                       Text="+"
-                                       FontSize="20"
-                                       FontWeight="Medium"
-                                       Foreground="{DynamicResource DockSlateBrush}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       Margin="0,-2,0,0"
-                                       RenderTransformOrigin="0.5,0.5">
-                                <TextBlock.RenderTransform>
+                            <Path x:Name="PlusGlyph"
+                                  Data="M 8,2.5 L 8,13.5 M 2.5,8 L 13.5,8"
+                                  Stroke="{DynamicResource DockSlateBrush}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Width="16"
+                                  Height="16"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
                                     <RotateTransform x:Name="PlusRotate" Angle="0"/>
-                                </TextBlock.RenderTransform>
-                            </TextBlock>
+                                </Path.RenderTransform>
+                            </Path>
                         </Border>
                     </StackPanel>
                 </Grid>

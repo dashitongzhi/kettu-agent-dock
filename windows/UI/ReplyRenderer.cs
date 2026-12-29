@@ -337,33 +337,37 @@ public static class ReplyRenderer
             Margin = new Thickness(10, 0, 10, 6),
         };
 
-        var chevron = new TextBlock
+        var chevronHost = new ContentControl
         {
-            Text = "▸",
-            FontSize = 11,
-            Foreground = subBrush,
+            Content = Icons.Make(Icons.ChevronRight, subBrush, 10, 1.6),
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
+            Margin = new Thickness(0, 0, 7, 0),
         };
 
-        var headerGrid = new Grid { Margin = new Thickness(10, 6, 10, 6) };
+        var headerGrid = new Grid { Margin = new Thickness(10, 7, 10, 7) };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        headerGrid.Children.Add(chevron);
+        headerGrid.Children.Add(chevronHost);
+
+        var kindIcon = Icons.Make(Icons.ForToolKind(last.Kind), subBrush, 13, 1.45);
+        kindIcon.Margin = new Thickness(0, 0, 6, 0);
+        Grid.SetColumn(kindIcon, 1);
+        headerGrid.Children.Add(kindIcon);
 
         var label = new TextBlock
         {
-            Text = $"{last.KindGlyph} 工具步骤 · {total}",
+            Text = $"工具步骤 · {total}",
             FontSize = 12,
             FontWeight = FontWeights.Medium,
             Foreground = textBrush,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
+            Margin = new Thickness(0, 0, 7, 0),
         };
-        Grid.SetColumn(label, 1);
+        Grid.SetColumn(label, 2);
         headerGrid.Children.Add(label);
 
         if (failed > 0)
@@ -376,7 +380,7 @@ public static class ReplyRenderer
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
             };
-            Grid.SetColumn(failTb, 2);
+            Grid.SetColumn(failTb, 3);
             headerGrid.Children.Add(failTb);
         }
 
@@ -388,7 +392,7 @@ public static class ReplyRenderer
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumn(summary, 3);
+        Grid.SetColumn(summary, 4);
         headerGrid.Children.Add(summary);
 
         var headerBtn = new Border
@@ -402,7 +406,7 @@ public static class ReplyRenderer
             e.Handled = true;
             var open = bodyPanel.Visibility != Visibility.Visible;
             bodyPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            chevron.Text = open ? "▾" : "▸";
+            chevronHost.Content = Icons.Make(open ? Icons.ChevronDown : Icons.ChevronRight, subBrush, 10, 1.6);
         };
         outer.Children.Add(headerBtn);
 
@@ -448,28 +452,20 @@ public static class ReplyRenderer
                 },
             };
 
-            var rowChevron = new TextBlock
+            var rowChevronHost = new ContentControl
             {
-                Text = "▸",
-                FontSize = 10,
-                Foreground = subBrush,
+                Content = Icons.Make(Icons.ChevronRight, subBrush, 9, 1.5),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(6, 0, 0, 0),
             };
 
-            var rowGrid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            var rowGrid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            rowGrid.Children.Add(new TextBlock
-            {
-                Text = step.KindGlyph,
-                FontSize = 11,
-                Foreground = stepTint,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
+            rowGrid.Children.Add(Icons.Make(Icons.ForToolKind(step.Kind), stepTint, 12, 1.45));
             var titleTb = new TextBlock
             {
                 Text = step.Title,
@@ -492,8 +488,8 @@ public static class ReplyRenderer
             Grid.SetColumn(statusTb, 2);
             rowGrid.Children.Add(statusTb);
 
-            Grid.SetColumn(rowChevron, 3);
-            rowGrid.Children.Add(rowChevron);
+            Grid.SetColumn(rowChevronHost, 3);
+            rowGrid.Children.Add(rowChevronHost);
 
             var rowBtn = new Border
             {
@@ -506,7 +502,7 @@ public static class ReplyRenderer
                 e.Handled = true;
                 var show = outputBox.Visibility != Visibility.Visible;
                 outputBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                rowChevron.Text = show ? "▾" : "▸";
+                rowChevronHost.Content = Icons.Make(show ? Icons.ChevronDown : Icons.ChevronRight, subBrush, 9, 1.5);
             };
 
             bodyPanel.Children.Add(rowBtn);

@@ -54,7 +54,6 @@ public partial class PanelWindow : Window
 
     private void OnPanelMouseDown(object sender, MouseButtonEventArgs e)
     {
-        // Allow user interaction to focus inputs cleanly when clicking inside the panel.
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero)
         {
@@ -190,19 +189,17 @@ public partial class PanelWindow : Window
 
     public void Refresh()
     {
-        // 1. Approval queue banner
         if (_state.ApprovalQueue.Count > 0 && _state.Rows.TryGetValue(_state.ApprovalQueue[0], out var nextRow))
         {
             ApprovalBanner.Visibility = Visibility.Visible;
             ApprovalBannerText.Text = $"另有待处理会话 · {nextRow.Title}";
-            ApprovalBannerCount.Text = _state.ApprovalQueue.Count > 1 ? $"{_state.ApprovalQueue.Count} ▸" : "▸";
+            ApprovalBannerCount.Text = _state.ApprovalQueue.Count > 1 ? $"{_state.ApprovalQueue.Count} ›" : "›";
         }
         else
         {
             ApprovalBanner.Visibility = Visibility.Collapsed;
         }
 
-        // 2. Error banner
         if (!string.IsNullOrEmpty(_state.ErrorText))
         {
             ErrorBanner.Visibility = Visibility.Visible;
@@ -252,9 +249,7 @@ public partial class PanelWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 10),
             });
-            var closeBtn = CreatePillButton("关闭", false);
-            closeBtn.Click += (_, _) => _state.ClosePanel();
-            unavailable.Children.Add(closeBtn);
+            unavailable.Children.Add(Icons.CreatePillButton("关闭", () => _state.ClosePanel(), prominent: false));
             BodyHost.Children.Add(unavailable);
         }
     }
@@ -278,17 +273,17 @@ public partial class PanelWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // List
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
-        // Row 0: Search bar + Settings gear
-        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        // Row 0: Search bar + rounded vector Settings gear
+        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var searchBorder = new Border
         {
             Background = ResBrush("DockWashBrush"),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(11),
             Height = 34,
-            Padding = new Thickness(9, 0, 8, 0),
+            Padding = new Thickness(10, 0, 8, 0),
             Margin = new Thickness(0, 0, 8, 0),
         };
         var searchInner = new Grid();
@@ -296,14 +291,9 @@ public partial class PanelWindow : Window
         searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        searchInner.Children.Add(new TextBlock
-        {
-            Text = "⌕",
-            FontSize = 13,
-            Foreground = ResBrush("DockSubtextBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
-        });
+        var searchIcon = Icons.Make(Icons.Search, ResBrush("DockSubtextBrush"), 13, 1.5);
+        searchIcon.Margin = new Thickness(0, 0, 7, 0);
+        searchInner.Children.Add(searchIcon);
 
         var searchBox = new TextBox
         {
@@ -345,13 +335,14 @@ public partial class PanelWindow : Window
             var hintPill = new Border
             {
                 Background = ResBrush("DockSurfaceBrush"),
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = new CornerRadius(5),
                 Padding = new Thickness(5, 2, 5, 2),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
                     Text = "Ctrl+K",
                     FontSize = 9.5,
+                    FontWeight = FontWeights.Medium,
                     Foreground = ResBrush("DockSubtextBrush"),
                 },
             };
@@ -360,24 +351,18 @@ public partial class PanelWindow : Window
         }
         else
         {
-            var clearBtn = new Button
-            {
-                Content = "×",
-                FontSize = 14,
-                Width = 22,
-                Height = 22,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Foreground = ResBrush("DockSubtextBrush"),
-                Cursor = Cursors.Hand,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            clearBtn.Click += (_, _) =>
-            {
-                _searchQuery = "";
-                _state.SearchingLibrary = false;
-                RenderPicker();
-            };
+            var clearBtn = Icons.CreateIconButton(
+                Icons.Close,
+                ResBrush("DockSubtextBrush"),
+                () =>
+                {
+                    _searchQuery = "";
+                    _state.SearchingLibrary = false;
+                    RenderPicker();
+                },
+                size: 22,
+                iconSize: 10,
+                cornerRadius: 6);
             Grid.SetColumn(clearBtn, 2);
             searchInner.Children.Add(clearBtn);
         }
@@ -385,51 +370,77 @@ public partial class PanelWindow : Window
         searchBorder.Child = searchInner;
         topRow.Children.Add(searchBorder);
 
-        var gearBtn = new Button
-        {
-            Content = "⚙",
-            FontSize = 15,
-            Width = 34,
-            Height = 34,
-            Background = ResBrush("DockWashBrush"),
-            BorderThickness = new Thickness(0),
-            Foreground = ResBrush("DockTextBrush"),
-            Cursor = Cursors.Hand,
-            ToolTip = "侧栏设置",
-        };
-        gearBtn.Click += (_, _) =>
-        {
-            _state.ShowSettings = true;
-            Refresh();
-        };
+        var gearBtn = Icons.CreateIconButton(
+            Icons.Gear,
+            ResBrush("DockTextBrush"),
+            () =>
+            {
+                _state.ShowSettings = true;
+                Refresh();
+            },
+            size: 34,
+            iconSize: 15,
+            cornerRadius: 11,
+            normalBg: ResBrush("DockWashBrush"),
+            hoverBg: ResBrush("DockHoverBrush"),
+            tooltip: "侧栏设置");
         Grid.SetColumn(gearBtn, 1);
         topRow.Children.Add(gearBtn);
         grid.Children.Add(topRow);
 
-        // Row 1: Grouping bar
+        // Row 1: Capsule Grouping bar with crisp vector icons (matching macOS GroupingBar)
         var currentGrouping = GroupingExtensions.ParseGrouping(_state.Prefs.Grouping);
-        var groupBar = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 8) };
+        var groupBar = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 10) };
         foreach (var mode in GroupingExtensions.AllGroupings)
         {
             var selected = mode == currentGrouping;
-            var btn = new Button
+            var fg = selected ? ResBrush("DockTextBrush") : ResBrush("DockSubtextBrush");
+            var iconData = mode switch
             {
-                Content = mode.ToProtocolValue(),
-                Height = 26,
+                ListGrouping.Recent => Icons.Clock,
+                ListGrouping.Project => Icons.Folder,
+                _ => Icons.StatusRing,
+            };
+            var tabContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var tabIcon = Icons.Make(iconData, fg, 12, 1.45);
+            tabIcon.Margin = new Thickness(0, 0, 5, 0);
+            tabContent.Children.Add(tabIcon);
+            tabContent.Children.Add(new TextBlock
+            {
+                Text = mode.ToProtocolValue(),
                 FontSize = 11.5,
                 FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = selected ? ResBrush("DockTextBrush") : ResBrush("DockSubtextBrush"),
-                Background = selected ? ResBrush("DockWashBrush") : Brushes.Transparent,
-                BorderThickness = new Thickness(0),
+                Foreground = fg,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            var normalBg = selected ? ResBrush("DockWashBrush") : Brushes.Transparent;
+            var pill = new Border
+            {
+                Height = 26,
+                CornerRadius = new CornerRadius(13),
+                Background = normalBg,
                 Cursor = Cursors.Hand,
                 Margin = new Thickness(2, 0, 2, 0),
+                Child = tabContent,
             };
-            btn.Click += (_, _) =>
+            if (!selected)
+            {
+                pill.MouseEnter += (_, _) => pill.Background = ResBrush("DockHoverBrush");
+                pill.MouseLeave += (_, _) => pill.Background = Brushes.Transparent;
+            }
+            var capturedMode = mode;
+            pill.MouseLeftButtonUp += (_, _) =>
             {
                 _foldedGroups.Clear();
-                _state.SetGrouping(mode);
+                _state.SetGrouping(capturedMode);
             };
-            groupBar.Children.Add(btn);
+            groupBar.Children.Add(pill);
         }
         Grid.SetRow(groupBar, 1);
         grid.Children.Add(groupBar);
@@ -448,7 +459,7 @@ public partial class PanelWindow : Window
         RenderPickerListOnly();
 
         // Row 3: Footer
-        var footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        var footer = new Grid { Margin = new Thickness(2, 10, 2, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -514,26 +525,37 @@ public partial class PanelWindow : Window
             {
                 var headerGrid = new Grid { Height = 30, Margin = new Thickness(4, 2, 4, 0) };
                 headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var prefix = string.IsNullOrEmpty(_searchQuery) ? (folded ? "▸ " : "▾ ") : "";
-                var iconChar = group.Status is not null ? "● " : (group.Id == "none" ? "○ " : "📁 ");
-                var prefixTb = new TextBlock
+                if (string.IsNullOrEmpty(_searchQuery))
                 {
-                    Text = prefix + iconChar,
-                    FontSize = 11,
-                    Foreground = group.Status switch
+                    var chev = Icons.Make(folded ? Icons.ChevronRight : Icons.ChevronDown, ResBrush("DockSubtextBrush"), 9, 1.6);
+                    chev.Margin = new Thickness(0, 0, 6, 0);
+                    headerGrid.Children.Add(chev);
+                }
+
+                FrameworkElement groupIcon;
+                if (group.Status is { } st)
+                {
+                    var dotBrush = st switch
                     {
                         SessionStatus.Waiting => ResBrush("DockWarningBrush"),
                         SessionStatus.Failed => ResBrush("DockErrorBrush"),
                         SessionStatus.Active => ResBrush("DockActivityBrush"),
                         SessionStatus.Unread => ResBrush("DockUnreadBrush"),
                         _ => ResBrush("DockSubtextBrush"),
-                    },
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                headerGrid.Children.Add(prefixTb);
+                    };
+                    groupIcon = new Ellipse { Width = 6, Height = 6, Fill = dotBrush, VerticalAlignment = VerticalAlignment.Center };
+                }
+                else
+                {
+                    groupIcon = Icons.Make(group.Id == "none" ? Icons.StatusRing : Icons.Folder, ResBrush("DockSubtextBrush"), 12, 1.4);
+                }
+                groupIcon.Margin = new Thickness(0, 0, 6, 0);
+                Grid.SetColumn(groupIcon, 1);
+                headerGrid.Children.Add(groupIcon);
 
                 var titleTb = new TextBlock
                 {
@@ -544,7 +566,7 @@ public partial class PanelWindow : Window
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
-                Grid.SetColumn(titleTb, 1);
+                Grid.SetColumn(titleTb, 2);
                 headerGrid.Children.Add(titleTb);
 
                 var countTb = new TextBlock
@@ -554,15 +576,18 @@ public partial class PanelWindow : Window
                     Foreground = ResBrush("DockSubtextBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
-                Grid.SetColumn(countTb, 2);
+                Grid.SetColumn(countTb, 3);
                 headerGrid.Children.Add(countTb);
 
                 var headerBtn = new Border
                 {
                     Background = Brushes.Transparent,
+                    CornerRadius = new CornerRadius(7),
                     Cursor = Cursors.Hand,
                     Child = headerGrid,
                 };
+                headerBtn.MouseEnter += (_, _) => headerBtn.Background = ResBrush("DockHoverBrush");
+                headerBtn.MouseLeave += (_, _) => headerBtn.Background = Brushes.Transparent;
                 headerBtn.MouseLeftButtonUp += (_, _) =>
                 {
                     if (!string.IsNullOrEmpty(_searchQuery)) return;
@@ -585,7 +610,9 @@ public partial class PanelWindow : Window
     private FrameworkElement CreatePickerRow(SessionRow row, bool indented)
     {
         bool pinned = _state.Prefs.Pins.Contains(row.Id);
-        var rowGrid = new Grid { Height = 32 };
+        bool canPin = pinned || _state.Prefs.Pins.Count < PinOrganizer.MaxPins;
+
+        var rowGrid = new Grid { Height = 34 };
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -596,7 +623,7 @@ public partial class PanelWindow : Window
 
         _state.Avatars.TryGetValue(row.Id, out var icon);
         var badge = AvatarFactory.CreateBadge(row, icon, _isDark, 16);
-        badge.Margin = new Thickness(0, 0, 9, 0);
+        badge.Margin = new Thickness(0, 0, 10, 0);
         badge.VerticalAlignment = VerticalAlignment.Center;
         leftGrid.Children.Add(badge);
 
@@ -634,31 +661,22 @@ public partial class PanelWindow : Window
         openArea.MouseLeftButtonUp += (_, _) => _state.Show(row.Id);
         rowGrid.Children.Add(openArea);
 
-        var pinBtn = new Button
-        {
-            Content = pinned ? "📌" : "＋",
-            FontSize = 11,
-            Width = 24,
-            Height = 24,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = ResBrush("DockSubtextBrush"),
-            Cursor = Cursors.Hand,
-            IsEnabled = pinned || _state.Prefs.Pins.Count < PinOrganizer.MaxPins,
-            ToolTip = pinned ? "取消固定" : "固定到桌面",
-        };
-        pinBtn.Click += (_, e) =>
-        {
-            e.Handled = true;
-            _state.TogglePin(row.Id);
-        };
+        var pinBtn = Icons.CreateIconButton(
+            pinned ? Icons.Pin : Icons.Plus,
+            ResBrush("DockSubtextBrush"),
+            () => { if (canPin) _state.TogglePin(row.Id); },
+            size: 24,
+            iconSize: 11,
+            cornerRadius: 6,
+            tooltip: pinned ? "取消固定" : "固定到桌面");
+        pinBtn.Opacity = canPin ? 1.0 : 0.35;
         Grid.SetColumn(pinBtn, 1);
         rowGrid.Children.Add(pinBtn);
 
         var rowBorder = new Border
         {
             Padding = new Thickness(indented ? 24 : 8, 0, 4, 0),
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = new CornerRadius(8),
             Background = Brushes.Transparent,
             Child = rowGrid,
         };
@@ -668,7 +686,7 @@ public partial class PanelWindow : Window
     }
 
     // =========================================================================
-    // SETTINGS
+    // SETTINGS (Matched closely to macOS 04-settings.png)
     // =========================================================================
     private void RenderSettings()
     {
@@ -688,16 +706,28 @@ public partial class PanelWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var backBtn = new Button
+        var backRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var backIcon = Icons.Make(Icons.ChevronLeft, ResBrush("DockTextBrush"), 12, 1.6);
+        backIcon.Margin = new Thickness(0, 0, 4, 0);
+        backRow.Children.Add(backIcon);
+        backRow.Children.Add(new TextBlock
         {
-            Content = "‹ 返回",
+            Text = "返回",
             FontSize = 12.5,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
             Foreground = ResBrush("DockTextBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var backBtn = new Border
+        {
+            Background = Brushes.Transparent,
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(6, 4, 8, 4),
             Cursor = Cursors.Hand,
+            Child = backRow,
         };
-        backBtn.Click += (_, _) =>
+        backBtn.MouseEnter += (_, _) => backBtn.Background = ResBrush("DockHoverBrush");
+        backBtn.MouseLeave += (_, _) => backBtn.Background = Brushes.Transparent;
+        backBtn.MouseLeftButtonUp += (_, _) =>
         {
             _state.ShowSettings = false;
             Refresh();
@@ -716,19 +746,14 @@ public partial class PanelWindow : Window
         Grid.SetColumn(title, 1);
         header.Children.Add(title);
 
-        var syncBtn = new Button
-        {
-            Content = "↻",
-            FontSize = 14,
-            Width = 28,
-            Height = 28,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = ResBrush("DockTextBrush"),
-            Cursor = Cursors.Hand,
-            ToolTip = "同步",
-        };
-        syncBtn.Click += (_, _) => _state.Sync();
+        var syncBtn = Icons.CreateIconButton(
+            Icons.Refresh,
+            ResBrush("DockTextBrush"),
+            () => _state.Sync(),
+            size: 28,
+            iconSize: 13,
+            cornerRadius: 8,
+            tooltip: "同步");
         Grid.SetColumn(syncBtn, 2);
         header.Children.Add(syncBtn);
         root.Children.Add(header);
@@ -737,23 +762,19 @@ public partial class PanelWindow : Window
         var body = new StackPanel { Orientation = Orientation.Vertical };
 
         body.Children.Add(CreateSectionLabel("显示位置"));
-        var edgeBar = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 8) };
-        var leftBtn = CreateSegmentButton("左侧", _state.Prefs.Left);
-        leftBtn.Click += (_, _) => _state.SetEdgeSide(true);
-        var rightBtn = CreateSegmentButton("右侧", !_state.Prefs.Left);
-        rightBtn.Click += (_, _) => _state.SetEdgeSide(false);
-        edgeBar.Children.Add(leftBtn);
-        edgeBar.Children.Add(rightBtn);
+        var edgeBar = new UniformGrid { Columns = 2 };
+        edgeBar.Children.Add(CreateRoundedSegment("左侧", Icons.SidebarLeft, _state.Prefs.Left, () => _state.SetEdgeSide(true)));
+        edgeBar.Children.Add(CreateRoundedSegment("右侧", Icons.SidebarRight, !_state.Prefs.Left, () => _state.SetEdgeSide(false)));
         body.Children.Add(new Border
         {
             Background = ResBrush("DockWashBrush"),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(3),
+            Margin = new Thickness(0, 4, 0, 8),
             Child = edgeBar,
         });
 
-        // Display selector (themed menu button matching macOS Menu)
-        body.Children.Add(CreateSectionLabel("显示屏幕"));
+        // Display selector pill (centered like macOS Menu)
         var displays = Win32.GetDisplays();
         var activeDisplayLabel = string.IsNullOrEmpty(_state.Prefs.Display)
             ? "跟随默认屏幕"
@@ -779,10 +800,16 @@ public partial class PanelWindow : Window
             displayMenu.Items.Add(item);
         }
 
-        var displayBtnGrid = new Grid();
-        displayBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        displayBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        displayBtnGrid.Children.Add(new TextBlock
+        var displayInner = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var monIcon = Icons.Make(Icons.Monitor, ResBrush("DockTextBrush"), 13, 1.45);
+        monIcon.Margin = new Thickness(0, 0, 6, 0);
+        displayInner.Children.Add(monIcon);
+        displayInner.Children.Add(new TextBlock
         {
             Text = activeDisplayLabel,
             FontSize = 12,
@@ -790,28 +817,22 @@ public partial class PanelWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
-        var downCaret = new TextBlock
-        {
-            Text = "▾",
-            FontSize = 11,
-            Foreground = ResBrush("DockSubtextBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0),
-        };
-        Grid.SetColumn(downCaret, 1);
-        displayBtnGrid.Children.Add(downCaret);
+        var caretIcon = Icons.Make(Icons.ChevronDown, ResBrush("DockSubtextBrush"), 10, 1.6);
+        caretIcon.Margin = new Thickness(6, 1, 0, 0);
+        displayInner.Children.Add(caretIcon);
 
         var displayBtn = new Border
         {
             Background = ResBrush("DockWashBrush"),
-            BorderBrush = ResBrush("DockBorderBrush"),
-            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(10, 6, 10, 6),
-            Margin = new Thickness(0, 4, 0, 8),
+            Height = 30,
+            Padding = new Thickness(12, 0, 12, 0),
+            Margin = new Thickness(0, 0, 0, 10),
             Cursor = Cursors.Hand,
-            Child = displayBtnGrid,
+            Child = displayInner,
         };
+        displayBtn.MouseEnter += (_, _) => displayBtn.Background = ResBrush("DockHoverBrush");
+        displayBtn.MouseLeave += (_, _) => displayBtn.Background = ResBrush("DockWashBrush");
         displayBtn.MouseLeftButtonUp += (_, _) =>
         {
             displayMenu.PlacementTarget = displayBtn;
@@ -822,18 +843,15 @@ public partial class PanelWindow : Window
 
         body.Children.Add(CreateDivider());
         body.Children.Add(CreateSectionLabel("显示方式"));
-        var autoBar = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 5) };
-        var autoBtn = CreateSegmentButton("显示小条", _state.Prefs.Auto);
-        autoBtn.Click += (_, _) => _state.SetAutoHide(true);
-        var pinnedOpenBtn = CreateSegmentButton("保持展开", !_state.Prefs.Auto);
-        pinnedOpenBtn.Click += (_, _) => _state.SetAutoHide(false);
-        autoBar.Children.Add(autoBtn);
-        autoBar.Children.Add(pinnedOpenBtn);
+        var autoBar = new UniformGrid { Columns = 2 };
+        autoBar.Children.Add(CreateRoundedSegment("自动收起", null, _state.Prefs.Auto, () => _state.SetAutoHide(true), solidActive: true));
+        autoBar.Children.Add(CreateRoundedSegment("保持展开", null, !_state.Prefs.Auto, () => _state.SetAutoHide(false), solidActive: true));
         body.Children.Add(new Border
         {
             Background = ResBrush("DockWashBrush"),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(3),
+            Margin = new Thickness(0, 4, 0, 6),
             Child = autoBar,
         });
 
@@ -845,26 +863,27 @@ public partial class PanelWindow : Window
             FontSize = 11,
             Foreground = ResBrush("DockSubtextBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(2, 0, 2, 8),
+            Margin = new Thickness(2, 0, 2, 10),
         });
 
-        // Completion alerts toggle switch
+        // Completion alerts toggle switch (macOS pill switch)
         bool alertsOn = !_state.Prefs.Quiet;
-        var toggleRow = new Grid { Margin = new Thickness(2, 2, 2, 8), Cursor = Cursors.Hand };
+        var toggleRow = new Grid { Margin = new Thickness(2, 2, 2, 10), Cursor = Cursors.Hand };
         toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         toggleRow.Children.Add(new TextBlock
         {
             Text = "完成提醒",
             FontSize = 12.5,
+            FontWeight = FontWeights.Medium,
             Foreground = ResBrush("DockTextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
         });
         var knob = new Border
         {
-            Width = 14,
-            Height = 14,
-            CornerRadius = new CornerRadius(7),
+            Width = 16,
+            Height = 16,
+            CornerRadius = new CornerRadius(8),
             Background = alertsOn ? ResBrush("DockSlateInverseBrush") : ResBrush("DockTextBrush"),
             HorizontalAlignment = alertsOn ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
@@ -872,9 +891,9 @@ public partial class PanelWindow : Window
         };
         var switchTrack = new Border
         {
-            Width = 34,
-            Height = 18,
-            CornerRadius = new CornerRadius(9),
+            Width = 36,
+            Height = 20,
+            CornerRadius = new CornerRadius(10),
             Background = alertsOn ? ResBrush("DockSlateBrush") : ResBrush("DockWashBrush"),
             BorderBrush = ResBrush("DockBorderBrush"),
             BorderThickness = new Thickness(1),
@@ -888,48 +907,47 @@ public partial class PanelWindow : Window
 
         body.Children.Add(CreateDivider());
 
-        // Quit dock button
-        var quitBtn = new Button
-        {
-            Content = "⏻  完全关闭侧栏",
-            Height = 32,
-            FontSize = 12.5,
-            Foreground = ResBrush("DockErrorBrush"),
-            Background = ResBrush("DockWashBrush"),
-            BorderThickness = new Thickness(0),
-            Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 4, 0, 6),
-        };
-        quitBtn.Click += (_, _) =>
-        {
-            if (_state.HasUnsavedDrafts)
+        // Quit dock rounded button with Power vector icon
+        var quitBtn = Icons.CreatePillButton(
+            "完全关闭侧栏",
+            () =>
             {
-                var confirm = MessageBox.Show(
-                    "关闭后未发送的草稿会丢失，确定完全关闭 Agent Dock 吗？",
-                    "仍有未发送的回复",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (confirm != MessageBoxResult.Yes) return;
-            }
-            _state.StopDock();
-        };
+                if (_state.HasUnsavedDrafts)
+                {
+                    var confirm = MessageBox.Show(
+                        "关闭后未发送的草稿会丢失，确定完全关闭 Agent Dock 吗？",
+                        "仍有未发送的回复",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (confirm != MessageBoxResult.Yes) return;
+                }
+                _state.StopDock();
+            },
+            prominent: false,
+            iconData: Icons.Power,
+            cornerRadius: 10,
+            height: 34,
+            foregroundOverride: ResBrush("DockTextBrush"));
+        quitBtn.Margin = new Thickness(0, 4, 0, 8);
         body.Children.Add(quitBtn);
 
         body.Children.Add(new TextBlock
         {
             Text = "关闭后不留小条，也不弹提醒。可在 Kettu 左侧栏「更多 → Agent Dock」重新开启，或搜索「显示 Agent Dock」。",
             FontSize = 10.5,
+            LineHeight = 15,
             Foreground = ResBrush("DockSubtextBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(2, 0, 2, 4),
+            Margin = new Thickness(2, 0, 2, 5),
         });
         body.Children.Add(new TextBlock
         {
             Text = "拖动底部弧线可上下移动。可在「更多 → Agent Dock」同步调整设置；就地审批需在插件页开启「权限请求」通知。",
             FontSize = 10.5,
+            LineHeight = 15,
             Foreground = ResBrush("DockSubtextBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(2, 0, 2, 8),
+            Margin = new Thickness(2, 0, 2, 4),
         });
 
         var scroll = new ScrollViewer
@@ -954,7 +972,6 @@ public partial class PanelWindow : Window
         var lastAssistant = lastTurn?.Assistant ?? "";
         var lastSteps = lastTurn?.Steps?.Count ?? 0;
 
-        // Avoid destroying composer focus if only irrelevant state changed
         bool composerFocused = _activeComposerBox?.IsKeyboardFocusWithin == true;
         int composerCaret = _activeComposerBox?.CaretIndex ?? 0;
 
@@ -988,7 +1005,7 @@ public partial class PanelWindow : Window
 
         _state.Avatars.TryGetValue(row.Id, out var icon);
         var badge = AvatarFactory.CreateBadge(row, icon, _isDark, 34);
-        badge.Margin = new Thickness(0, 0, 9, 0);
+        badge.Margin = new Thickness(0, 0, 10, 0);
         header.Children.Add(badge);
 
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -1003,7 +1020,7 @@ public partial class PanelWindow : Window
             FontWeight = FontWeights.SemiBold,
             Foreground = ResBrush("DockTextBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 210,
+            MaxWidth = 205,
         });
         if (row.ShowsActivity)
         {
@@ -1034,35 +1051,26 @@ public partial class PanelWindow : Window
         Grid.SetColumn(titleStack, 1);
         header.Children.Add(titleStack);
 
-        var openBtn = new Button
-        {
-            Content = "↗",
-            FontSize = 13,
-            Width = 26,
-            Height = 26,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = ResBrush("DockSubtextBrush"),
-            Cursor = Cursors.Hand,
-            ToolTip = "在 Kettu 打开",
-        };
-        openBtn.Click += (_, _) => _state.OpenInKettu(row.Id);
+        var openBtn = Icons.CreateIconButton(
+            Icons.OpenExternal,
+            ResBrush("DockSubtextBrush"),
+            () => _state.OpenInKettu(row.Id),
+            size: 26,
+            iconSize: 13,
+            cornerRadius: 7,
+            tooltip: "在 Kettu 打开");
+        openBtn.Margin = new Thickness(0, 0, 2, 0);
         Grid.SetColumn(openBtn, 2);
         header.Children.Add(openBtn);
 
-        var closeBtn = new Button
-        {
-            Content = "×",
-            FontSize = 15,
-            Width = 26,
-            Height = 26,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = ResBrush("DockSubtextBrush"),
-            Cursor = Cursors.Hand,
-            ToolTip = "关闭",
-        };
-        closeBtn.Click += (_, _) => _state.ClosePanel();
+        var closeBtn = Icons.CreateIconButton(
+            Icons.Close,
+            ResBrush("DockSubtextBrush"),
+            () => _state.ClosePanel(),
+            size: 26,
+            iconSize: 12,
+            cornerRadius: 7,
+            tooltip: "关闭");
         Grid.SetColumn(closeBtn, 3);
         header.Children.Add(closeBtn);
 
@@ -1101,19 +1109,16 @@ public partial class PanelWindow : Window
 
             if (_state.MoreBefore is not null)
             {
-                var olderBtn = new Button
-                {
-                    Content = _state.FetchingOlder ? "正在加载…" : "加载更早的问题",
-                    IsEnabled = !_state.FetchingOlder,
-                    FontSize = 11.5,
-                    Foreground = ResBrush("DockSubtextBrush"),
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                    Cursor = Cursors.Hand,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 10),
-                };
-                olderBtn.Click += (_, _) => _state.LoadOlder();
+                var olderBtn = Icons.CreatePillButton(
+                    _state.FetchingOlder ? "正在加载…" : "加载更早的问题",
+                    () => _state.LoadOlder(),
+                    prominent: false,
+                    enabled: !_state.FetchingOlder,
+                    cornerRadius: 12,
+                    height: 26,
+                    foregroundOverride: ResBrush("DockSubtextBrush"));
+                olderBtn.HorizontalAlignment = HorizontalAlignment.Center;
+                olderBtn.Margin = new Thickness(0, 0, 0, 10);
                 turnStack.Children.Add(olderBtn);
             }
 
@@ -1143,9 +1148,9 @@ public partial class PanelWindow : Window
                     var bubble = new Border
                     {
                         Background = isHi ? ResBrush("DockHighlightBrush") : ResBrush("DockWashBrush"),
-                        CornerRadius = new CornerRadius(12),
-                        Padding = new Thickness(10, 8, 10, 8),
-                        Margin = new Thickness(18, 0, 0, 8),
+                        CornerRadius = new CornerRadius(13),
+                        Padding = new Thickness(11, 8, 11, 8),
+                        Margin = new Thickness(20, 0, 0, 9),
                         HorizontalAlignment = HorizontalAlignment.Right,
                         Child = new TextBox
                         {
@@ -1294,22 +1299,19 @@ public partial class PanelWindow : Window
         var stack = new StackPanel { Orientation = Orientation.Vertical };
         if (_state.MoreBefore is not null)
         {
-            var older = new Button
-            {
-                Content = _state.FetchingOlder ? "正在加载…" : "加载更早的问题",
-                IsEnabled = !_state.FetchingOlder,
-                FontSize = 11,
-                Foreground = ResBrush("DockSubtextBrush"),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Height = 24,
-                Cursor = Cursors.Hand,
-            };
-            older.Click += (_, _) =>
-            {
-                CloseOutlinePopup();
-                _state.LoadOlder();
-            };
+            var older = Icons.CreatePillButton(
+                _state.FetchingOlder ? "正在加载…" : "加载更早的问题",
+                () =>
+                {
+                    CloseOutlinePopup();
+                    _state.LoadOlder();
+                },
+                prominent: false,
+                enabled: !_state.FetchingOlder,
+                cornerRadius: 8,
+                height: 24,
+                foregroundOverride: ResBrush("DockSubtextBrush"));
+            older.Margin = new Thickness(0, 0, 0, 4);
             stack.Children.Add(older);
         }
 
@@ -1477,23 +1479,30 @@ public partial class PanelWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         bool asking = current?.Kind == PendingCardKind.Question || row.Doing == "question";
+        var warnBrush = ResBrush("DockWarningBrush");
         var leftRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var headIcon = Icons.Make(asking ? Icons.QuestionBubble : Icons.ShieldAlert, warnBrush, 14, 1.55);
+        headIcon.Margin = new Thickness(0, 0, 6, 0);
+        leftRow.Children.Add(headIcon);
         leftRow.Children.Add(new TextBlock
         {
-            Text = asking ? "💬 等你回答" : "✋ 待处理",
+            Text = asking ? "等你回答" : "待处理",
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ResBrush("DockWarningBrush"),
+            Foreground = warnBrush,
             VerticalAlignment = VerticalAlignment.Center,
         });
 
         if (cards.Count > 1 && current is not null)
         {
             var idx = cards.IndexOf(current);
-            var prevBtn = CreateTinyButton("‹", "上一项");
-            prevBtn.Click += (_, _) => { _pickedCardId = cards[(idx + cards.Count - 1) % cards.Count].Id; Refresh(); };
-            var nextBtn = CreateTinyButton("›", "下一项");
-            nextBtn.Click += (_, _) => { _pickedCardId = cards[(idx + 1) % cards.Count].Id; Refresh(); };
+            var prevBtn = Icons.CreateIconButton(Icons.ChevronLeft, ResBrush("DockSubtextBrush"),
+                () => { _pickedCardId = cards[(idx + cards.Count - 1) % cards.Count].Id; Refresh(); },
+                size: 22, iconSize: 10, cornerRadius: 6, tooltip: "上一项");
+            prevBtn.Margin = new Thickness(6, 0, 0, 0);
+            var nextBtn = Icons.CreateIconButton(Icons.ChevronRight, ResBrush("DockSubtextBrush"),
+                () => { _pickedCardId = cards[(idx + 1) % cards.Count].Id; Refresh(); },
+                size: 22, iconSize: 10, cornerRadius: 6, tooltip: "下一项");
 
             leftRow.Children.Add(prevBtn);
             leftRow.Children.Add(new TextBlock
@@ -1502,32 +1511,37 @@ public partial class PanelWindow : Window
                 FontSize = 11,
                 Foreground = ResBrush("DockSubtextBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(4, 0, 4, 0),
+                Margin = new Thickness(3, 0, 3, 0),
             });
             leftRow.Children.Add(nextBtn);
         }
         header.Children.Add(leftRow);
 
-        var refreshBtn = CreateTinyButton("↻", "刷新待处理项");
-        refreshBtn.Click += (_, _) => _state.RefreshCards(row.Id);
+        var refreshBtn = Icons.CreateIconButton(
+            Icons.Refresh,
+            ResBrush("DockSubtextBrush"),
+            () => _state.RefreshCards(row.Id),
+            size: 24,
+            iconSize: 12,
+            cornerRadius: 6,
+            tooltip: "刷新待处理项");
         Grid.SetColumn(refreshBtn, 1);
         header.Children.Add(refreshBtn);
 
         if (current?.Kind != PendingCardKind.Question)
         {
-            var openBtn = new Button
-            {
-                Content = "原会话 ↗",
-                FontSize = 11,
-                Foreground = ResBrush("DockSubtextBrush"),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(6, 0, 0, 0),
-            };
-            openBtn.Click += (_, _) => _state.OpenInKettu(row.Id);
-            Grid.SetColumn(openBtn, 2);
-            header.Children.Add(openBtn);
+            var openPill = Icons.CreatePillButton(
+                "原会话",
+                () => _state.OpenInKettu(row.Id),
+                prominent: false,
+                iconData: Icons.OpenExternal,
+                cornerRadius: 7,
+                height: 24,
+                padding: new Thickness(8, 0, 8, 0),
+                foregroundOverride: ResBrush("DockSubtextBrush"));
+            openPill.Margin = new Thickness(4, 0, 0, 0);
+            Grid.SetColumn(openPill, 2);
+            header.Children.Add(openPill);
         }
         stack.Children.Add(header);
 
@@ -1588,10 +1602,15 @@ public partial class PanelWindow : Window
                     Margin = new Thickness(0, 0, 0, 8),
                 });
 
-                var answerBtn = CreatePillButton("在 Kettu 回答 ↗", true);
+                var answerBtn = Icons.CreatePillButton(
+                    "在 Kettu 回答",
+                    () => _state.OpenInKettu(current.Session),
+                    prominent: true,
+                    iconData: Icons.OpenExternal,
+                    cornerRadius: 8,
+                    height: 30,
+                    tooltip: "打开原会话，在 Kettu 里作答");
                 answerBtn.HorizontalAlignment = HorizontalAlignment.Right;
-                answerBtn.ToolTip = "打开原会话，在 Kettu 里作答";
-                answerBtn.Click += (_, _) => _state.OpenInKettu(current.Session);
                 stack.Children.Add(answerBtn);
             }
             else if (current.Kind == PendingCardKind.Permission)
@@ -1608,7 +1627,7 @@ public partial class PanelWindow : Window
                     {
                         Background = ResBrush("DockCodeBgBrush"),
                         CornerRadius = new CornerRadius(9),
-                        Padding = new Thickness(8),
+                        Padding = new Thickness(9, 7, 9, 7),
                         Margin = new Thickness(0, 0, 0, 8),
                         Child = new ScrollViewer
                         {
@@ -1631,7 +1650,7 @@ public partial class PanelWindow : Window
                         {
                             Text = notice.Detail,
                             FontSize = 12,
-                            Foreground = ResBrush("DockWarningBrush"),
+                            Foreground = warnBrush,
                             TextWrapping = TextWrapping.Wrap,
                         });
                     }
@@ -1643,14 +1662,22 @@ public partial class PanelWindow : Window
                             Orientation = Orientation.Horizontal,
                             HorizontalAlignment = HorizontalAlignment.Right,
                         };
-                        var denyBtn = CreatePillButton("拒绝", false);
-                        denyBtn.IsEnabled = !busy;
+                        var denyBtn = Icons.CreatePillButton(
+                            "拒绝",
+                            () => _state.AnswerPermission(current.Id, "deny"),
+                            prominent: false,
+                            enabled: !busy,
+                            cornerRadius: 8,
+                            height: 29);
                         denyBtn.Margin = new Thickness(0, 0, 8, 0);
-                        denyBtn.Click += (_, _) => _state.AnswerPermission(current.Id, "deny");
 
-                        var allowBtn = CreatePillButton("允许一次", true);
-                        allowBtn.IsEnabled = !busy;
-                        allowBtn.Click += (_, _) => _state.AnswerPermission(current.Id, "allow_once");
+                        var allowBtn = Icons.CreatePillButton(
+                            "允许一次",
+                            () => _state.AnswerPermission(current.Id, "allow_once"),
+                            prominent: true,
+                            enabled: !busy,
+                            cornerRadius: 8,
+                            height: 29);
 
                         btns.Children.Add(denyBtn);
                         btns.Children.Add(allowBtn);
@@ -1740,25 +1767,16 @@ public partial class PanelWindow : Window
         bool canSend = !busy && !string.IsNullOrWhiteSpace(draft);
         var sendPill = new Border
         {
-            Width = 26,
-            Height = 26,
-            CornerRadius = new CornerRadius(13),
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(14),
             Background = ResBrush("DockSlateBrush"),
             Opacity = canSend ? 1.0 : 0.35,
             Cursor = canSend ? Cursors.Hand : Cursors.Arrow,
             VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(6, 0, 0, 2),
+            Margin = new Thickness(6, 0, 0, 1),
             ToolTip = "发送",
-            Child = new TextBlock
-            {
-                Text = "↑",
-                FontSize = 14,
-                FontWeight = FontWeights.Bold,
-                Foreground = ResBrush("DockSlateInverseBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, -1, 0, 0),
-            },
+            Child = Icons.Make(Icons.ArrowUp, ResBrush("DockSlateInverseBrush"), 13, 2.0),
         };
         sendPill.MouseLeftButtonUp += (_, _) =>
         {
@@ -1796,8 +1814,8 @@ public partial class PanelWindow : Window
         return new Border
         {
             Background = ResBrush("DockWashBrush"),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(8, 6, 8, 6),
+            CornerRadius = new CornerRadius(15),
+            Padding = new Thickness(9, 6, 8, 6),
             Child = grid,
         };
     }
@@ -1826,40 +1844,55 @@ public partial class PanelWindow : Window
         Margin = new Thickness(0, 4, 0, 6),
     };
 
-    private static Button CreateSegmentButton(string text, bool active) => new()
+    private static Border CreateRoundedSegment(
+        string text,
+        string? iconData,
+        bool active,
+        Action onClick,
+        bool solidActive = false)
     {
-        Content = text,
-        Height = 30,
-        FontSize = 12,
-        FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
-        Foreground = active ? ResBrush("DockTextBrush") : ResBrush("DockSubtextBrush"),
-        Background = active ? ResBrush("DockSurfaceBrush") : Brushes.Transparent,
-        BorderThickness = new Thickness(0),
-        Cursor = Cursors.Hand,
-    };
+        var fg = active
+            ? (solidActive ? ResBrush("DockSlateInverseBrush") : ResBrush("DockTextBrush"))
+            : ResBrush("DockSubtextBrush");
+        var bg = active
+            ? (solidActive ? ResBrush("DockSlateBrush") : ResBrush("DockSurfaceBrush"))
+            : Brushes.Transparent;
 
-    private static Button CreatePillButton(string text, bool prominent) => new()
-    {
-        Content = text,
-        Padding = new Thickness(12, 5, 12, 5),
-        FontSize = 12,
-        FontWeight = prominent ? FontWeights.SemiBold : FontWeights.Normal,
-        Foreground = prominent ? Brushes.White : ResBrush("DockTextBrush"),
-        Background = prominent ? ResBrush("DockAccentBrush") : ResBrush("DockSurfaceBrush"),
-        BorderThickness = new Thickness(0),
-        Cursor = Cursors.Hand,
-    };
+        var content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (!string.IsNullOrEmpty(iconData))
+        {
+            var icon = Icons.Make(iconData, fg, 13, 1.45);
+            icon.Margin = new Thickness(0, 0, 6, 0);
+            content.Children.Add(icon);
+        }
+        content.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 12,
+            FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = fg,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
 
-    private static Button CreateTinyButton(string text, string tooltip) => new()
-    {
-        Content = text,
-        Width = 22,
-        Height = 22,
-        FontSize = 12,
-        Foreground = ResBrush("DockSubtextBrush"),
-        Background = Brushes.Transparent,
-        BorderThickness = new Thickness(0),
-        Cursor = Cursors.Hand,
-        ToolTip = tooltip,
-    };
+        var seg = new Border
+        {
+            Height = 30,
+            CornerRadius = new CornerRadius(8),
+            Background = bg,
+            Cursor = Cursors.Hand,
+            Child = content,
+        };
+        if (!active)
+        {
+            seg.MouseEnter += (_, _) => seg.Background = ResBrush("DockHoverBrush");
+            seg.MouseLeave += (_, _) => seg.Background = Brushes.Transparent;
+        }
+        seg.MouseLeftButtonUp += (_, _) => onClick();
+        return seg;
+    }
 }

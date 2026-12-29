@@ -35,7 +35,7 @@ public partial class NoticeWindow : Window
 
     public bool HasNoticeContent => _state.FloatingNotices.Count > 0 || _state.Tip is not null;
 
-    public double DesiredHeight => _state.FloatingNotices.Count > 0 ? 236 : 82;
+    public double DesiredHeight => _state.FloatingNotices.Count > 0 ? 238 : 82;
 
     public void Refresh()
     {
@@ -54,14 +54,20 @@ public partial class NoticeWindow : Window
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            header.Children.Add(new TextBlock
+            var warnBrush = Res("DockWarningBrush");
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var shield = Icons.Make(Icons.ShieldAlert, warnBrush, 14, 1.6);
+            shield.Margin = new Thickness(0, 0, 6, 0);
+            titleRow.Children.Add(shield);
+            titleRow.Children.Add(new TextBlock
             {
-                Text = "✋ 权限请求",
+                Text = "权限请求",
                 FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)Application.Current.Resources["DockWarningBrush"],
+                Foreground = warnBrush,
                 VerticalAlignment = VerticalAlignment.Center,
             });
+            header.Children.Add(titleRow);
 
             if (floating.Count > 1)
             {
@@ -69,27 +75,22 @@ public partial class NoticeWindow : Window
                 {
                     Text = $"共 {floating.Count} 项",
                     FontSize = 11,
-                    Foreground = (Brush)Application.Current.Resources["DockSubtextBrush"],
+                    Foreground = Res("DockSubtextBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 8, 0),
+                    Margin = new Thickness(0, 0, 6, 0),
                 };
                 Grid.SetColumn(countTb, 1);
                 header.Children.Add(countTb);
             }
 
-            var closeBtn = new Button
-            {
-                Content = "×",
-                FontSize = 15,
-                Width = 24,
-                Height = 24,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Foreground = (Brush)Application.Current.Resources["DockSubtextBrush"],
-                Cursor = Cursors.Hand,
-                ToolTip = "关闭提醒，保留原请求",
-            };
-            closeBtn.Click += (_, _) => _state.DismissNotice(notice.Id);
+            var closeBtn = Icons.CreateIconButton(
+                Icons.Close,
+                Res("DockSubtextBrush"),
+                () => _state.DismissNotice(notice.Id),
+                size: 24,
+                iconSize: 11,
+                cornerRadius: 7,
+                tooltip: "关闭提醒，保留原请求");
             Grid.SetColumn(closeBtn, 2);
             header.Children.Add(closeBtn);
             stack.Children.Add(header);
@@ -99,7 +100,7 @@ public partial class NoticeWindow : Window
                 Text = notice.Title,
                 FontSize = 12.5,
                 FontWeight = FontWeights.Medium,
-                Foreground = (Brush)Application.Current.Resources["DockTextBrush"],
+                Foreground = Res("DockTextBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxHeight = 36,
                 TextWrapping = TextWrapping.Wrap,
@@ -120,15 +121,15 @@ public partial class NoticeWindow : Window
                     Text = string.Join('\n', lines),
                     FontFamily = new FontFamily("Cascadia Code, Consolas, Courier New"),
                     FontSize = 11.5,
-                    Foreground = (Brush)Application.Current.Resources["DockTextBrush"],
+                    Foreground = Res("DockTextBrush"),
                     TextWrapping = TextWrapping.Wrap,
                 },
             };
             stack.Children.Add(new Border
             {
-                Background = (Brush)Application.Current.Resources["DockWashBrush"],
+                Background = Res("DockCodeBgBrush"),
                 CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(8),
+                Padding = new Thickness(9, 7, 9, 7),
                 Margin = new Thickness(0, 0, 0, 10),
                 Child = detailScroll,
             });
@@ -139,7 +140,7 @@ public partial class NoticeWindow : Window
                 {
                     Text = notice.Detail,
                     FontSize = 12,
-                    Foreground = (Brush)Application.Current.Resources["DockWarningBrush"],
+                    Foreground = warnBrush,
                     TextWrapping = TextWrapping.Wrap,
                 });
             }
@@ -151,12 +152,22 @@ public partial class NoticeWindow : Window
                     Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
                 };
-                var denyBtn = CreateActionButton("拒绝", prominent: false, enabled: !busy);
+                var denyBtn = Icons.CreatePillButton(
+                    "拒绝",
+                    () => _state.AnswerPermission(notice.Id, "deny"),
+                    prominent: false,
+                    enabled: !busy,
+                    cornerRadius: 8,
+                    height: 29);
                 denyBtn.Margin = new Thickness(0, 0, 8, 0);
-                denyBtn.Click += (_, _) => _state.AnswerPermission(notice.Id, "deny");
 
-                var allowBtn = CreateActionButton("允许一次", prominent: true, enabled: !busy);
-                allowBtn.Click += (_, _) => _state.AnswerPermission(notice.Id, "allow_once");
+                var allowBtn = Icons.CreatePillButton(
+                    "允许一次",
+                    () => _state.AnswerPermission(notice.Id, "allow_once"),
+                    prominent: true,
+                    enabled: !busy,
+                    cornerRadius: 8,
+                    height: 29);
 
                 btnRow.Children.Add(denyBtn);
                 btnRow.Children.Add(allowBtn);
@@ -169,7 +180,7 @@ public partial class NoticeWindow : Window
 
         if (_state.Tip is { } tip)
         {
-            CardBorder.CornerRadius = new CornerRadius(16);
+            CardBorder.CornerRadius = new CornerRadius(18);
             CardBorder.Padding = new Thickness(10);
 
             var grid = new Grid();
@@ -188,36 +199,26 @@ public partial class NoticeWindow : Window
             {
                 Text = subText,
                 FontSize = 11,
-                Foreground = (Brush)Application.Current.Resources["DockSubtextBrush"],
+                Foreground = Res("DockSubtextBrush"),
             });
             textStack.Children.Add(new TextBlock
             {
                 Text = tip.Title,
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)Application.Current.Resources["DockTextBrush"],
+                Foreground = Res("DockTextBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
             Grid.SetColumn(textStack, 1);
             grid.Children.Add(textStack);
 
-            var dismissBtn = new Button
-            {
-                Content = "×",
-                FontSize = 15,
-                Width = 24,
-                Height = 24,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Foreground = (Brush)Application.Current.Resources["DockSubtextBrush"],
-                Cursor = Cursors.Hand,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            dismissBtn.Click += (_, e) =>
-            {
-                e.Handled = true;
-                _state.DismissTip();
-            };
+            var dismissBtn = Icons.CreateIconButton(
+                Icons.Close,
+                Res("DockSubtextBrush"),
+                () => _state.DismissTip(),
+                size: 24,
+                iconSize: 11,
+                cornerRadius: 7);
             Grid.SetColumn(dismissBtn, 2);
             grid.Children.Add(dismissBtn);
 
@@ -232,23 +233,8 @@ public partial class NoticeWindow : Window
         }
     }
 
-    private Button CreateActionButton(string text, bool prominent, bool enabled)
-    {
-        return new Button
-        {
-            Content = text,
-            IsEnabled = enabled,
-            Padding = new Thickness(12, 5, 12, 5),
-            FontSize = 12,
-            FontWeight = prominent ? FontWeights.SemiBold : FontWeights.Normal,
-            Cursor = Cursors.Hand,
-            Foreground = prominent
-                ? Brushes.White
-                : (Brush)Application.Current.Resources["DockTextBrush"],
-            Background = prominent
-                ? (Brush)Application.Current.Resources["DockAccentBrush"]
-                : (Brush)Application.Current.Resources["DockWashBrush"],
-            BorderThickness = new Thickness(0),
-        };
-    }
+    private static Brush Res(string key) =>
+        Application.Current.Resources.Contains(key) && Application.Current.Resources[key] is Brush b
+            ? b
+            : Brushes.Gray;
 }

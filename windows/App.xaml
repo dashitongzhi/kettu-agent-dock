@@ -4,24 +4,95 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <SolidColorBrush x:Key="DockSurfaceBrush" Color="#1D1F25"/>
-        <SolidColorBrush x:Key="DockBorderBrush" Color="#28FFFFFF"/>
-        <SolidColorBrush x:Key="DockDividerBrush" Color="#1EFFFFFF"/>
+        <SolidColorBrush x:Key="DockBorderBrush" Color="#24FFFFFF"/>
+        <SolidColorBrush x:Key="DockDividerBrush" Color="#1AFFFFFF"/>
         <SolidColorBrush x:Key="DockTextBrush" Color="#F2F3F5"/>
         <SolidColorBrush x:Key="DockSubtextBrush" Color="#9EA3AE"/>
-        <SolidColorBrush x:Key="DockWashBrush" Color="#14FFFFFF"/>
-        <SolidColorBrush x:Key="DockHoverBrush" Color="#1AFFFFFF"/>
+        <SolidColorBrush x:Key="DockWashBrush" Color="#13FFFFFF"/>
+        <SolidColorBrush x:Key="DockHoverBrush" Color="#1DFFFFFF"/>
         <SolidColorBrush x:Key="DockSlateBrush" Color="#F2F2F2"/>
         <SolidColorBrush x:Key="DockSlateInverseBrush" Color="#1D1F25"/>
         <SolidColorBrush x:Key="DockStripBrush" Color="#252831"/>
-        <SolidColorBrush x:Key="DockToolBgBrush" Color="#2E3038"/>
-        <SolidColorBrush x:Key="DockCodeBgBrush" Color="#15171C"/>
-        <SolidColorBrush x:Key="DockAccentBrush" Color="#5B9BF8"/>
+        <SolidColorBrush x:Key="DockToolBgBrush" Color="#2B2E36"/>
+        <SolidColorBrush x:Key="DockCodeBgBrush" Color="#14161B"/>
+        <SolidColorBrush x:Key="DockAccentBrush" Color="#4C8DF6"/>
+        <SolidColorBrush x:Key="DockAccentHoverBrush" Color="#639DF8"/>
         <SolidColorBrush x:Key="DockWarningBrush" Color="#FF9F0A"/>
-        <SolidColorBrush x:Key="DockWarningWashBrush" Color="#24FF9F0A"/>
+        <SolidColorBrush x:Key="DockWarningWashBrush" Color="#22FF9F0A"/>
         <SolidColorBrush x:Key="DockErrorBrush" Color="#FF5A5F"/>
         <SolidColorBrush x:Key="DockActivityBrush" Color="#5CDBA1"/>
         <SolidColorBrush x:Key="DockUnreadBrush" Color="#5B9BF8"/>
         <SolidColorBrush x:Key="DockHighlightBrush" Color="#305B9BF8"/>
-        <SolidColorBrush x:Key="DockCardBgBrush" Color="#16FFFFFF"/>
+        <SolidColorBrush x:Key="DockCardBgBrush" Color="#14FFFFFF"/>
+
+        <Style TargetType="{x:Type Window}">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"/>
+            <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+            <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        </Style>
+
+        <Style TargetType="{x:Type ContextMenu}">
+            <Setter Property="Background" Value="{DynamicResource DockSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DockBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource DockTextBrush}"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ContextMenu}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="4">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.32" Color="#000000"/>
+                            </Border.Effect>
+                            <ItemsPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="{x:Type MenuItem}">
+            <Setter Property="Foreground" Value="{DynamicResource DockTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Border x:Name="Bd"
+                                Background="Transparent"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CheckMark"
+                                           Text="✓"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource DockAccentBrush}"
+                                           VerticalAlignment="Center"
+                                           Visibility="Collapsed"/>
+                                <ContentPresenter Grid.Column="1"
+                                                  ContentSource="Header"
+                                                  VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DockHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
 </Application>

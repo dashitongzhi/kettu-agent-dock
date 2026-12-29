@@ -150,7 +150,7 @@ public partial class MainWindow : Window
         PlusButtonBorder.Background = open
             ? (Brush)Application.Current.Resources["DockSlateBrush"]
             : (Brush)Application.Current.Resources["DockWashBrush"];
-        PlusGlyph.Foreground = open
+        PlusGlyph.Stroke = open
             ? (Brush)Application.Current.Resources["DockSlateInverseBrush"]
             : (Brush)Application.Current.Resources["DockSlateBrush"];
 
