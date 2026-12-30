@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private DispatcherTimer? _tipDismissTimer;
 
     private bool _isDark = true;
+    private bool _visualTucked;
     private bool _draggingHandle;
     private double _dragStartCursorY;
     private double _dragStartOffset;
@@ -345,6 +346,12 @@ public partial class MainWindow : Window
         var panelY = Math.Clamp(railMidY - panelH / 2.0, laneTop, laneTop + laneHeight - panelH);
         var panelRect = new RectD(panelX, panelY, panelW, panelH);
 
+        // Sync visual tucked state whenever Edge.Tucked changed (e.g. via config { auto: false })
+        if (_visualTucked != _state.Edge.Tucked)
+        {
+            ApplyTuckedVisual(_state.Edge.Tucked, animated: false);
+        }
+
         // Unified BackingWindow geometry (renders Rail shoulders + Liquid Connector Neck + Panel silhouette)
         var backingW = Math.Min(laneWidth, Math.Max(ChatPanelWidthDip, panelW) + 110);
         var backingTop = Math.Max(display.DipTop, Math.Min(railTop, panelY - 28));
@@ -492,7 +499,7 @@ public partial class MainWindow : Window
             _state.KeepEdgeOpen,
             now);
 
-        if (changed)
+        if (changed || _visualTucked != _state.Edge.Tucked)
         {
             ApplyTuckedVisual(_state.Edge.Tucked, animated: true);
             RebuildRailAvatars();
@@ -508,6 +515,7 @@ public partial class MainWindow : Window
 
     private void ApplyTuckedVisual(bool tucked, bool animated)
     {
+        _visualTucked = tucked;
         EdgeStrip.Visibility = tucked ? Visibility.Visible : Visibility.Collapsed;
         var targetX = tucked ? (_state.Prefs.Left ? -RailWidthDip - 10 : RailWidthDip + 10) : 0.0;
         RailContainer.IsHitTestVisible = !tucked;
@@ -530,13 +538,8 @@ public partial class MainWindow : Window
     private static bool ContainsScreenPoint(Window win, int screenX, int screenY)
     {
         if (!win.IsVisible) return false;
-        var source = PresentationSource.FromVisual(win);
-        var sx = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-        var sy = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-        var left = win.Left * sx;
-        var top = win.Top * sy;
-        return screenX >= left && screenX <= left + win.ActualWidth * sx
-            && screenY >= top && screenY <= top + win.ActualHeight * sy;
+        var hwnd = new WindowInteropHelper(win).Handle;
+        return Win32.WindowContainsScreenPoint(hwnd, screenX, screenY);
     }
 
     private double ComputeConnectorNeckY(RectD bandLocal)

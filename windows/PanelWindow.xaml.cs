@@ -127,14 +127,8 @@ public partial class PanelWindow : Window
     public bool ContainsScreenPoint(int screenX, int screenY)
     {
         if (!IsVisible) return false;
-        var source = PresentationSource.FromVisual(this);
-        var sx = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-        var sy = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-        var leftPx = Left * sx;
-        var topPx = Top * sy;
-        var rightPx = (Left + ActualWidth) * sx;
-        var bottomPx = (Top + ActualHeight) * sy;
-        if (screenX >= leftPx && screenX <= rightPx && screenY >= topPx && screenY <= bottomPx)
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (Win32.WindowContainsScreenPoint(hwnd, screenX, screenY))
         {
             return true;
         }

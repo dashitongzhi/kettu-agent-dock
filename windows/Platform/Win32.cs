@@ -81,6 +81,16 @@ public static class Win32
     public static extern bool GetCursorPos(out POINT lpPoint);
 
     [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    public static bool WindowContainsScreenPoint(IntPtr hwnd, int screenX, int screenY)
+    {
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect)) return false;
+        return screenX >= rect.Left && screenX <= rect.Right
+            && screenY >= rect.Top && screenY <= rect.Bottom;
+    }
+
+    [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
