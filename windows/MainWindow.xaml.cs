@@ -14,13 +14,14 @@ namespace AgentDock;
 
 public partial class MainWindow : Window
 {
-    private const double RailWidthDip = 72.0;
-    private const double ChatPanelWidthDip = 388.0;
+    private const double RailWidthDip = 64.0;
+    private const double ChatPanelWidthDip = 380.0;
     private const double ChatPanelHeightDip = 560.0;
-    private const double PickerPanelWidthDip = 332.0;
-    private const double PickerPanelHeightDip = 480.0;
+    private const double PickerPanelWidthDip = 320.0;
+    private const double PickerPanelHeightDip = 468.0;
 
     private readonly DockState _state;
+    private readonly BackingWindow _backing;
     private readonly PanelWindow _panel;
     private readonly NoticeWindow _notice;
     private readonly DispatcherTimer _edgeTimer;
@@ -37,10 +38,11 @@ public partial class MainWindow : Window
     private DisplayInfo? _currentDisplay;
     private RectD _railRectDip;
 
-    public MainWindow(DockState state, PanelWindow panel, NoticeWindow notice)
+    public MainWindow(DockState state, BackingWindow backing, PanelWindow panel, NoticeWindow notice)
     {
         InitializeComponent();
         _state = state;
+        _backing = backing;
         _panel = panel;
         _notice = notice;
 
@@ -74,6 +76,7 @@ public partial class MainWindow : Window
     public void SetTheme(bool isDark)
     {
         _isDark = isDark;
+        _backing.SetTheme(isDark);
         _panel.SetTheme(isDark);
         _notice.SetTheme(isDark);
         RefreshAll();
@@ -94,6 +97,7 @@ public partial class MainWindow : Window
         _syncTimer.Stop();
         _tipDismissTimer?.Stop();
         _panel.Dismiss();
+        _backing.HideSurface();
         if (_notice.IsVisible) _notice.Hide();
         if (IsVisible) Hide();
     }
@@ -118,6 +122,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(_state.Selected))
         {
             _panel.Dismiss();
+            ApplyLayout();
         }
         else
         {
@@ -315,8 +320,8 @@ public partial class MainWindow : Window
         var laneWidth = display.DipWidth;
         var lane = new RectD(laneLeft, laneTop, laneWidth, laneHeight);
 
-        // Adaptive rail height up to lane height
-        var desiredRailHeight = Math.Min(laneHeight, Math.Max(148, _state.VisiblePins.Count * 52 + 106));
+        // Adaptive rail height up to lane height (includes 88 DIP for top/bottom shoulders & drag handle)
+        var desiredRailHeight = Math.Min(laneHeight, Math.Max(152, _state.VisiblePins.Count * 52 + 152));
         var offsetKey = display.DeviceName;
         var offset = _state.Prefs.Offsets.TryGetValue(offsetKey, out var savedOffset)
             ? Math.Clamp(savedOffset, 0.0, 1.0)
@@ -325,13 +330,52 @@ public partial class MainWindow : Window
         var railLeft = left ? laneLeft : (laneLeft + laneWidth - RailWidthDip);
         _railRectDip = new RectD(railLeft, railTop, RailWidthDip, desiredRailHeight);
 
-        // Orient rail border & edge strip for left vs right screen edge
-        RailBorder.Margin = left ? new Thickness(0, 6, 6, 22) : new Thickness(6, 6, 0, 22);
-        RailBorder.CornerRadius = left ? new CornerRadius(0, 22, 22, 0) : new CornerRadius(22, 0, 0, 22);
-        RailBorder.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1);
         EdgeStrip.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         EdgeStrip.CornerRadius = left ? new CornerRadius(0, 5, 5, 0) : new CornerRadius(5, 0, 0, 5);
+        DragArc.RenderTransformOrigin = new Point(0.5, 0.5);
+        DragArc.RenderTransform = left ? new ScaleTransform(-1, 1) : Transform.Identity;
 
+        // Panel geometry (18 DIP gap between rail and panel, matching SurfacePathBuilder)
+        bool isPicker = _state.Selected == "+";
+        bool hasPanel = !string.IsNullOrEmpty(_state.Selected);
+        var panelW = Math.Min(isPicker ? PickerPanelWidthDip : ChatPanelWidthDip, laneWidth - RailWidthDip - 26);
+        var panelH = Math.Min(isPicker ? PickerPanelHeightDip : ChatPanelHeightDip, laneHeight);
+        var railMidY = railTop + desiredRailHeight / 2.0;
+        var panelX = left ? (laneLeft + RailWidthDip + 18) : (laneLeft + laneWidth - RailWidthDip - 18 - panelW);
+        var panelY = Math.Clamp(railMidY - panelH / 2.0, laneTop, laneTop + laneHeight - panelH);
+        var panelRect = new RectD(panelX, panelY, panelW, panelH);
+
+        // Unified BackingWindow geometry (renders Rail shoulders + Liquid Connector Neck + Panel silhouette)
+        var backingW = Math.Min(laneWidth, Math.Max(ChatPanelWidthDip, panelW) + 110);
+        var backingTop = Math.Max(display.DipTop, Math.Min(railTop, panelY - 28));
+        var backingBottom = Math.Min(display.DipBottom, Math.Max(railTop + desiredRailHeight, panelY + panelH + 28));
+        var backingH = Math.Max(desiredRailHeight, backingBottom - backingTop);
+        var backingLeft = left ? laneLeft : (laneLeft + laneWidth - backingW);
+
+        var bandLocal = new RectD(0, (railTop - backingTop) + 44, RailWidthDip, desiredRailHeight - 88);
+        RectD? panelLocal = hasPanel ? new RectD(0, panelY - backingTop, panelW, panelH) : null;
+        double neckY = ComputeConnectorNeckY(bandLocal);
+
+        _backing.Width = backingW;
+        _backing.Height = backingH;
+        _backing.UpdateSurface(backingW, backingH, left, bandLocal, panelLocal, neckY, _state.Edge.Tucked);
+        var backingHwnd = new WindowInteropHelper(_backing).Handle;
+        if (backingHwnd != IntPtr.Zero)
+        {
+            Win32.MoveWindowPhysical(
+                backingHwnd,
+                (int)Math.Round(backingLeft * scaleX),
+                (int)Math.Round(backingTop * scaleY),
+                (int)Math.Round(backingW * scaleX),
+                (int)Math.Round(backingH * scaleY));
+        }
+        else
+        {
+            _backing.Left = backingLeft;
+            _backing.Top = backingTop;
+        }
+
+        // Keep Rail & Panel cleanly on top of BackingWindow
         Width = RailWidthDip;
         Height = desiredRailHeight;
         var railHwnd = new WindowInteropHelper(this).Handle;
@@ -349,15 +393,6 @@ public partial class MainWindow : Window
             Left = railLeft;
             Top = railTop;
         }
-
-        // Panel geometry
-        bool isPicker = _state.Selected == "+";
-        var panelW = Math.Min(isPicker ? PickerPanelWidthDip : ChatPanelWidthDip, laneWidth - RailWidthDip - 16);
-        var panelH = Math.Min(isPicker ? PickerPanelHeightDip : ChatPanelHeightDip, laneHeight);
-        var railMidY = railTop + desiredRailHeight / 2.0;
-        var panelX = left ? (laneLeft + RailWidthDip + 10) : (laneLeft + laneWidth - RailWidthDip - 10 - panelW);
-        var panelY = Math.Clamp(railMidY - panelH / 2.0, laneTop, laneTop + laneHeight - panelH);
-        var panelRect = new RectD(panelX, panelY, panelW, panelH);
 
         _panel.Width = panelW;
         _panel.Height = panelH;
@@ -378,13 +413,13 @@ public partial class MainWindow : Window
         }
 
         // Notice geometry via NoticeLayout
-        var noticeW = Math.Min(350, laneWidth - RailWidthDip - 16);
+        var noticeW = Math.Min(350, laneWidth - RailWidthDip - 26);
         var noticeH = Math.Min(laneHeight, _notice.DesiredHeight);
-        var initialNoticeX = left ? (laneLeft + RailWidthDip + 10) : (laneLeft + laneWidth - RailWidthDip - 10 - noticeW);
+        var initialNoticeX = left ? (laneLeft + RailWidthDip + 18) : (laneLeft + laneWidth - RailWidthDip - 18 - noticeW);
         var initialNoticeY = Math.Clamp(railMidY - noticeH / 2.0, laneTop, laneTop + laneHeight - noticeH);
         var noticeRect = NoticeLayout.ComputeFrame(
             new RectD(initialNoticeX, initialNoticeY, noticeW, noticeH),
-            string.IsNullOrEmpty(_state.Selected) ? null : panelRect,
+            hasPanel ? panelRect : null,
             lane,
             left);
 
@@ -461,6 +496,7 @@ public partial class MainWindow : Window
         {
             ApplyTuckedVisual(_state.Edge.Tucked, animated: true);
             RebuildRailAvatars();
+            ApplyLayout();
         }
         else if (_state.Edge.Tucked)
         {
@@ -503,9 +539,32 @@ public partial class MainWindow : Window
             && screenY >= top && screenY <= top + win.ActualHeight * sy;
     }
 
+    private double ComputeConnectorNeckY(RectD bandLocal)
+    {
+        if (_state.Selected == "+")
+        {
+            return bandLocal.Bottom - 26;
+        }
+        var visible = _state.VisiblePins;
+        for (int i = 0; i < visible.Count; i++)
+        {
+            if (visible[i].Id == _state.Selected)
+            {
+                // Seat height = 46 + 6 margin = 52 DIP; top padding = 8 DIP
+                var seatCenter = bandLocal.Top + 8 + i * 52.0 + 26.0 - AvatarScroller.VerticalOffset;
+                return Math.Clamp(seatCenter, bandLocal.Top + 30.0, bandLocal.Bottom - 76.0);
+            }
+        }
+        return bandLocal.Bottom - 26;
+    }
+
     private void OnAvatarWheel(object sender, MouseWheelEventArgs e)
     {
         AvatarScroller.ScrollToVerticalOffset(AvatarScroller.VerticalOffset - e.Delta * 0.4);
+        if (!string.IsNullOrEmpty(_state.Selected) && _state.Selected != "+")
+        {
+            ApplyLayout();
+        }
         e.Handled = true;
     }
 

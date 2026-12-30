@@ -46,6 +46,35 @@ public class MotionAndEdgeTests
     }
 
     [Fact]
+    public void SurfacePathBuilder_FusesRailConnectorAndPanelWithoutHoles()
+    {
+        var band = new RectD(0, 58, 64, 404);
+        var panel = new RectD(0, 32, 380, 560);
+        foreach (var left in new[] { false, true })
+        {
+            foreach (var neckY in new[] { band.Top + 32, band.MidY, band.Bottom - 32 })
+            {
+                var fused = SurfacePathBuilder.Build(490, 624, left, band, 0, panel, 24, 1.0, neckY);
+                var closed = SurfacePathBuilder.Build(490, 624, left, band, 0, null, 24, 0.0, neckY);
+
+                System.Windows.Point Pt(double fromEdge, double y) =>
+                    new(left ? fromEdge : 490 - fromEdge, y);
+
+                Assert.True(closed.FillContains(Pt(30, neckY)));
+                Assert.False(closed.FillContains(Pt(110, neckY)));
+                // Seam across Rail -> Connector Neck -> Panel must be completely solid
+                for (int d = 25; d <= 120; d += 5)
+                {
+                    Assert.True(fused.FillContains(Pt(d, neckY)));
+                }
+                Assert.False(fused.FillContains(Pt(73, neckY + 42)));
+                Assert.True(fused.FillContains(Pt(120, panel.Top + 6)));
+                Assert.False(fused.FillContains(Pt(120, panel.Top - 6)));
+            }
+        }
+    }
+
+    [Fact]
     public void EdgeController_RevealLeaveDelayAndKeepOpen_MatchMacBehavior()
     {
         var rail = new RectD(1848, 200, 72, 400);

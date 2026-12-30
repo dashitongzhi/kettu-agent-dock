@@ -11,6 +11,7 @@ public partial class App : Application
     private StdioClient? _stdio;
     private DockState? _state;
     private MainWindow? _railWindow;
+    private BackingWindow? _backingWindow;
     private PanelWindow? _panelWindow;
     private NoticeWindow? _noticeWindow;
 
@@ -32,9 +33,10 @@ public partial class App : Application
             readCards: id => PendingStore.Load(id),
             readBotIcons: ids => BotIconStore.Read(ids, Paths.BotsDirectory));
 
+        _backingWindow = new BackingWindow();
         _panelWindow = new PanelWindow(_state);
         _noticeWindow = new NoticeWindow(_state);
-        _railWindow = new MainWindow(_state, _panelWindow, _noticeWindow);
+        _railWindow = new MainWindow(_state, _backingWindow, _panelWindow, _noticeWindow);
         _railWindow.SetTheme(isDark);
 
         _state.ColorModeChanged += mode => Dispatcher.BeginInvoke(() =>
