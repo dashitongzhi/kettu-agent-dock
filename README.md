@@ -1,6 +1,8 @@
-# Agent Dock 0.8.12
+# Agent Dock 0.8.13
 
-Apple Silicon（macOS 13+）与 Windows x64（.NET 8 自包含单文件）。面向本机 Kettu 0.1.112。仓库地址：[dashitongzhi/kettu-agent-dock](https://github.com/dashitongzhi/kettu-agent-dock)。含 Swift、C# / WPF 和 JavaScript 源码、测试及构建脚本；预编译的 macOS arm64 与 Windows x64 应用包通过 GitHub Release 发布（SHA-256 与体积已在 `plugin.json` 中固定）。
+> **版本说明**：本次 `0.8.13` 为文档与权限说明更新，不涉及原生程序代码改动；预编译的 `AgentDock.app` 与 `AgentDock.exe` 继续复用经构建来源证明（`attest-build-provenance`）的 `v0.8.12` GitHub Release 发布包（SHA-256 与体积已在 `plugin.json` 中固定）。
+
+Apple Silicon（macOS 13+）与 Windows x64（.NET 8 自包含单文件）。面向本机 Kettu 0.1.112。仓库地址：[dashitongzhi/kettu-agent-dock](https://github.com/dashitongzhi/kettu-agent-dock)。含 Swift、C# / WPF 和 JavaScript 源码、测试及构建脚本。
 
 ## 预览
 
@@ -14,6 +16,29 @@ Apple Silicon（macOS 13+）与 Windows x64（.NET 8 自包含单文件）。面
     <td><img src="https://raw.githubusercontent.com/dashitongzhi/kettu-agent-dock/main/docs/screenshots/04-settings.png" alt="设置与双向同步" width="420" /><br/><sub>设置面板 · 与 Kettu 侧边栏双向实时同步</sub></td>
   </tr>
 </table>
+
+## 权限与系统授权说明
+
+### 1. Kettu 插件权限清单
+
+以下权限与 `plugin.json` 中的 `permissions` 字段严格一致：
+
+- `native`：运行本机原生程序 `AgentDock.app`（macOS arm64）/ `AgentDock.exe`（Windows x64），通过标准输入输出（stdio）与插件脚本通信。
+- `sessions.summary`：读取会话摘要与运行状态。
+- `workspace.read`：读取工作区与项目顺序。
+- `sessions.content`：读取会话预览内容与实时输出。
+- `sessions.control`：向会话发送回复。
+- `requests.answer`：通过通知渠道转交普通工具权限请求的「允许一次 / 拒绝」。
+
+### 2. macOS 系统权限与安全提示
+
+- **辅助功能（Accessibility）**：默认**不需要**开启。侧栏悬浮、会话预览、实时回复、普通权限就地审批（「允许一次 / 拒绝」）、提问卡预览及「在 Kettu 回答 ↗」跳转均**不申请、也不依赖**辅助功能（程序不会主动弹出系统辅助功能授权框）。**仅**当您希望直接在 Dock 内点「提交回答」操控 Kettu 原提问卡时，才需要手动在「系统设置 → 隐私与安全性 → 辅助功能」中授权 `AgentDock.app`（上游原生提问卡提交接口跟踪：[Kettu #13836](https://github.com/KettuAI/Kettu/issues/13836)）。
+- **签名 / 公证 / Gatekeeper（ad-hoc 自签名）**：当前发布的 `AgentDock.app` 使用 ad-hoc 自签名（`TeamIdentifier=not set`），**尚未进行 Apple Developer ID 签名与公证（notarization）**；通过市场下载解压后文件带有 `com.apple.quarantine` 隔离标记，`spctl --assess` 返回 `rejected`。若 macOS 提示拦截或无法打开，需自行在「系统设置 → 隐私与安全性」中点击「仍要打开」放行（或在确认源码后本地运行 `sh build.sh` 构建）。升级版本后若此前开启过辅助功能，因 ad-hoc 签名变更，macOS 可能需要重新勾选辅助功能授权。
+- **其他系统权限与本机只读范围**：无需录屏、输入监控、麦克风或 Apple Events 权限。本机仅以只读方式访问 `~/Library/Application Support/Kettu/bots/`（用于 Bot 头像匹配）及 `threads.db`（用于核对最近 96 条工具记录中的待处理提问卡），不修改数据库，不向外部服务上传聊天内容。
+
+### 3. Windows 系统提示
+
+- `AgentDock.exe` 为 .NET 8 自包含单文件，当前无商业代码签名证书。首次运行若遇 Windows SmartScreen 提示，需用户确认来源后手动放行。
 
 ## 切换会话
 

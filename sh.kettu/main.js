@@ -63,7 +63,7 @@ const defaultDockPrefs = {
   screens: [],
   grouping: "最近",
   pinnedCount: 0,
-  version: "0.8.12",
+  version: "0.8.13",
 };
 const validGroupings = new Set(["最近", "按项目", "按状态"]);
 /** @type {string | undefined} */
